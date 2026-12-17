@@ -1,0 +1,2683 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Battlemap Grid Rectifier | Internet Witch</title>
+    <meta name="description" content="Flatten a photo of a skewed battlemap into a square grid for virtual tabletops. Runs entirely in your browser.">
+
+    <!-- Fonts: Monospace for terminal feel, serif for headings -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Tool-specific layout and controls, built on the theme variables in style.css -->
+    <style>
+        .hidden { display: none !important; }
+
+        .page { padding: var(--space-md); }
+        .tool { width: 100%; max-width: 1800px; display: flex; flex-direction: column; gap: var(--space-md); }
+        .tool .back-link { align-self: flex-start; margin-bottom: 0; }
+        .tool .panel { padding: var(--space-md); }
+        .tool h2 { font-size: var(--size-large); }
+
+        /* ─── Header ─── */
+        .tool-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-md); }
+        .tool .tool-header { padding: var(--space-md) var(--space-lg); }
+
+        /* ─── Layout ─── */
+        .workbench { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); align-items: start; }
+        .sidebar, .stage { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+
+        /* ─── Controls ─── */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: var(--space-sm);
+            padding: 0.4rem 0.75rem;
+            font-family: var(--font-body); font-size: 0.75rem; line-height: 1.3;
+            color: var(--color-text-bright);
+            background-color: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--color-brass-dark);
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .btn:hover:not(:disabled) { background-color: rgba(155, 89, 182, 0.15); border-color: var(--color-brass); box-shadow: var(--shadow-glow); }
+        .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .btn:focus-visible { outline: 2px solid var(--color-accent-bright); outline-offset: 2px; }
+        .btn--primary { background-color: var(--color-brass); border-color: var(--color-brass-light); color: var(--color-bg-deep); font-weight: 700; }
+        .btn--primary:hover:not(:disabled) { background-color: var(--color-brass-light); }
+        .btn--small { padding: 0.15rem 0.5rem; }
+        .btn.is-active { background-color: var(--color-brass); border-color: var(--color-brass-light); color: var(--color-bg-deep); font-weight: 700; }
+        .btn.is-active:hover { background-color: var(--color-brass-light); }
+
+        .btn-row { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+        .btn-grid { display: grid; grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr)); gap: var(--space-sm); }
+        .btn-stack { display: flex; flex-direction: column; gap: var(--space-sm); }
+
+        input[type="checkbox"] { accent-color: var(--color-brass-light); cursor: pointer; flex-shrink: 0; }
+
+        kbd { font-family: var(--font-body); font-size: 0.9em; padding: 0 0.25rem; border: 1px solid var(--color-brass-dark); border-radius: 3px; }
+
+        /* ─── Sidebar pieces ─── */
+        .card-section { display: flex; flex-direction: column; gap: 0.75rem; }
+        .row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+        .label { display: block; font-size: 0.75rem; color: var(--color-text-dim); }
+        .hint { font-size: 0.7rem; line-height: 1.5; color: var(--color-text-dim); }
+        .hint strong { color: var(--color-text-bright); }
+        .badge {
+            font-size: 0.7rem; padding: 0.1rem 0.5rem; white-space: nowrap;
+            color: var(--color-accent-bright);
+            border: 1px solid var(--color-accent-dim);
+            border-radius: var(--border-radius);
+        }
+        .well {
+            display: flex; flex-direction: column; gap: var(--space-sm);
+            padding: var(--space-sm);
+            background-color: rgba(0, 0, 0, 0.3);
+            border: 1px solid var(--color-brass-dark);
+            border-radius: var(--border-radius);
+        }
+        .toggle { flex-direction: row; align-items: center; justify-content: space-between; cursor: pointer; font-size: 0.75rem; color: var(--color-text-bright); }
+        .toggle .hint { display: block; }
+        .readouts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-sm); }
+        .readout { gap: 0; }
+        .readout__value { font-size: 0.8rem; font-weight: 700; color: var(--color-brass-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+        /* ─── Arms (hues match the overlay drawn on the photo) ─── */
+        #armListGroup { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+        .arm-chip { border-left-width: 4px; }
+        #armEditor { padding-top: var(--space-sm); border-top: 1px solid var(--color-brass-dark); }
+        #armCountInput { width: 3rem; text-align: center; font-family: var(--font-body); font-size: 0.75rem; color: var(--color-brass-light); background: transparent; border: none; }
+        .warning { padding: var(--space-sm); font-size: 0.7rem; border: 1px solid #ff5d3a; border-radius: var(--border-radius); background-color: rgba(255, 93, 58, 0.1); }
+
+        /* ─── Status banner ─── */
+        .status { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); font-size: 0.8rem; color: var(--color-text-bright); background-color: rgba(155, 89, 182, 0.15); border: 1px solid var(--color-accent-dim); border-radius: var(--border-radius); }
+
+        /* ─── Stage ─── */
+        .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+        .tool .toolbar { padding: var(--space-sm) var(--space-md); }
+        .toolbar label { display: flex; align-items: center; gap: var(--space-sm); font-size: 0.75rem; cursor: pointer; }
+        .tool .dropzone { flex: 1; display: flex; flex-direction: column; min-height: 460px; padding: 0; overflow: hidden; }
+        .panes { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+        @media (min-width: 760px) {
+            .panes.split { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .panes.split > :last-child { border-left: 1px solid var(--color-brass-dark); }
+        }
+        .pane { display: flex; flex-direction: column; min-height: 380px; }
+        .pane__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) var(--space-sm); font-size: 0.75rem; color: var(--color-text-bright); border-bottom: 1px solid var(--color-brass-dark); }
+        .zoom { display: flex; gap: var(--space-xs); }
+        .zoom .btn { min-width: 2rem; }
+        .canvas-wrap { position: relative; flex: 1; overflow: hidden; }
+        .canvas-hint { position: absolute; bottom: var(--space-sm); left: var(--space-sm); pointer-events: none; padding: 0.1rem 0.5rem; font-size: 0.7rem; color: var(--color-text-dim); background-color: rgba(10, 5, 8, 0.85); border: 1px solid var(--color-wood-light); border-radius: var(--border-radius); }
+        canvas.interactive-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; }
+
+        .checker-bg {
+            background-color: var(--color-bg-deep);
+            background-image:
+                linear-gradient(45deg, var(--color-bg-panel) 25%, transparent 25%),
+                linear-gradient(-45deg, var(--color-bg-panel) 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, var(--color-bg-panel) 75%),
+                linear-gradient(-45deg, transparent 75%, var(--color-bg-panel) 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+        }
+
+        .empty { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: var(--space-md); text-align: center; }
+        .tool .empty .panel { max-width: 30rem; padding: var(--space-lg); }
+        .empty p { margin: var(--space-sm) 0 var(--space-md); font-size: 0.8rem; color: var(--color-text-dim); }
+        .empty .btn-row { justify-content: center; }
+
+        /* ─── Wide screens: the tool is exactly one window tall. Only the sidebar scrolls,
+               so the mouse wheel over a photo always means zoom. ─── */
+        @media (min-width: 900px) {
+            .page { height: 100vh; height: 100dvh; min-height: 0; padding: var(--space-sm); }
+            .tool { flex: 1; min-height: 0; gap: var(--space-sm); }
+            .tool > .back-link { display: none; }
+            .tool > .back-link:first-child { display: inline-block; line-height: 1.2; }
+
+            .tool .tool-header { padding: var(--space-sm) var(--space-md); }
+            .tool-header h1 { font-size: var(--size-xlarge); }
+            .tool-header .terminal { display: none; }
+            .tool-header.panel--cornered::before, .tool-header.panel--cornered::after { display: none; }
+
+            .workbench { flex: 1; min-height: 0; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); align-items: stretch; gap: var(--space-sm); }
+            .sidebar, .stage { min-height: 0; gap: var(--space-sm); }
+            .sidebar { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--color-wood-light) transparent; }
+            .sidebar > * { flex-shrink: 0; }
+            .tool .dropzone { min-height: 0; }
+            .panes { min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+            .pane { min-height: 0; }
+            .empty { overflow: auto; }
+            .empty > .panel { margin: auto; }
+        }
+    </style>
+</head>
+<body>
+    <main class="page">
+        <div class="tool">
+            <a href="index.html" class="back-link">Back to Home</a>
+
+            <header class="panel panel--cornered tool-header">
+                <div>
+                    <h1>Battlemap Grid Rectifier</h1>
+                    <p class="terminal">flatten a skewed battlemap photo into a square grid for your virtual tabletop</p>
+                    <p class="hint">Everything runs in your browser. Your photo is never uploaded.</p>
+                </div>
+                <div class="btn-row">
+                    <label class="btn btn--primary">
+                        Load Photo
+                        <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" class="hidden">
+                    </label>
+                    <button id="sampleBtn" type="button" class="btn">Sample Dungeon</button>
+                </div>
+            </header>
+
+            <!-- Toast / Status Banner -->
+            <div id="statusBanner" class="status hidden" role="status">
+                <span id="statusText"></span>
+                <button id="dismissStatusBtn" type="button" class="btn btn--small" aria-label="Dismiss">✕</button>
+            </div>
+
+            <div class="workbench">
+                <aside class="sidebar">
+                    <!-- Grid Mesh Controls -->
+                    <section class="panel card-section">
+                        <div class="row">
+                            <h2>Grid Solver</h2>
+                            <span id="nodeCountBadge" class="badge">16 pts • 0 arms</span>
+                        </div>
+
+                        <div class="well">
+                            <div class="row">
+                                <span class="label">Arms (counted gridlines)</span>
+                                <button id="armModeBtn" type="button" class="btn btn--small">✎ Draw Arm</button>
+                            </div>
+                            <div id="armListGroup"></div>
+                            <p id="armEmptyHint" class="hint">
+                                Fit the anchor patch, then press <strong>Draw Arm</strong> (or hold <kbd>Alt</kbd>) and drag from a patch point <em>or from any square mark on an existing arm</em> along a gridline to where you can see it clearly. The square count is estimated for you.
+                            </p>
+                            <div id="armEditor" class="btn-stack hidden">
+                                <div class="row">
+                                    <span id="armDesc" class="hint"></span>
+                                    <button id="armDeleteBtn" type="button" class="btn btn--small">Delete</button>
+                                </div>
+                                <div class="row">
+                                    <span class="label">Squares covered:</span>
+                                    <div class="row">
+                                        <button type="button" id="armCountDec" class="btn btn--small">−</button>
+                                        <input id="armCountInput" type="number" step="1" min="1" value="1" aria-label="Squares covered">
+                                        <button type="button" id="armCountInc" class="btn btn--small">+</button>
+                                    </div>
+                                </div>
+                                <div id="armSuggest" class="warning row hidden">
+                                    <span id="armSuggestText"></span>
+                                    <button id="armSuggestBtn" type="button" class="btn btn--small"></button>
+                                </div>
+                                <p class="hint">Tip: click an arm's number chip on the photo for +1, Shift-click for −1. Drag the end handle to fine-tune.</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="label mb-sm">Anchor Patch Size (squares)</span>
+                            <div class="btn-grid" id="gridSizeGroup" style="--cols: 4;">
+                                <button type="button" data-grid="2" class="btn grid-size-btn">2×2</button>
+                                <button type="button" data-grid="3" class="btn grid-size-btn">3×3</button>
+                                <button type="button" data-grid="4" class="btn grid-size-btn">4×4</button>
+                                <button type="button" data-grid="6" class="btn grid-size-btn">6×6</button>
+                            </div>
+                        </div>
+
+                        <label class="well toggle">
+                            <span>
+                                Half-Square Sub-Grid Guides
+                                <span class="hint">Subdivides squares for visual alignment</span>
+                            </span>
+                            <input id="subgridToggle" type="checkbox" checked>
+                        </label>
+
+                        <label class="well toggle">
+                            <span>
+                                Magnifier Loupe While Dragging
+                                <span class="hint">High-zoom lens at native source resolution</span>
+                            </span>
+                            <input id="loupeToggle" type="checkbox" checked>
+                        </label>
+
+                        <div class="btn-stack">
+                            <button id="interpolateBtn" type="button" class="btn">Auto-Interpolate Anchor</button>
+                            <button id="resetCornersBtn" type="button" class="btn">Reset Anchor &amp; Arms</button>
+                        </div>
+
+                        <p class="well hint">
+                            <span><strong>Workflow:</strong> Align the <strong>anchor patch</strong> to a clean block of squares, then <strong>draw arms</strong> outward along whichever gridlines are clearest, branching from any square mark. Every arm end is a counted ground-truth point; all of them feed one global perspective fit.</span>
+                        </p>
+                    </section>
+
+                    <!-- Output Metrics & Export -->
+                    <section class="panel card-section">
+                        <div class="row">
+                            <h2>Output</h2>
+                            <span class="badge">Max Density</span>
+                        </div>
+
+                        <div class="readouts">
+                            <div class="well readout">
+                                <span class="label">Grid Scale</span>
+                                <span id="tilePxReadout" class="readout__value">—</span>
+                            </div>
+                            <div class="well readout">
+                                <span class="label">Output Size</span>
+                                <span id="outDimReadout" class="readout__value">—</span>
+                            </div>
+                        </div>
+
+                        <div class="well readout">
+                            <span class="label">Grid Dimensions (whole image, incl. margins)</span>
+                            <span id="gridDimReadout" class="readout__value">—</span>
+                        </div>
+
+                        <div class="row label">
+                            <span>Source Photo:</span>
+                            <span id="srcDimReadout" class="text-bright">No image loaded</span>
+                        </div>
+
+                        <div>
+                            <span class="label mb-sm">Export Bounds</span>
+                            <div class="btn-grid" id="exportModeGroup">
+                                <button type="button" data-export-mode="full" class="btn export-mode-btn">Full Image</button>
+                                <button type="button" data-export-mode="crop" class="btn export-mode-btn">Crop to Grid</button>
+                            </div>
+                        </div>
+
+                        <div class="well">
+                            <div class="row">
+                                <span class="label">Crop Anchor Points</span>
+                                <span id="cropCountBadge" class="badge">0 points</span>
+                            </div>
+                            <div class="btn-grid">
+                                <button id="cropPlaceBtn" type="button" class="btn">+ Place Points</button>
+                                <button id="cropClearBtn" type="button" disabled class="btn">Clear</button>
+                            </div>
+                            <p class="hint">
+                                <strong>Crop to Grid</strong> grows to include every point (rounded out to whole squares), so patches don't need to reach the map edge. Click the photo to place; drag to move; Shift-click to remove; Esc to stop placing.
+                            </p>
+                        </div>
+
+                        <div class="btn-stack">
+                            <button id="exportCleanBtn" disabled type="button" class="btn btn--primary">Download Rectified PNG</button>
+                            <button id="exportVerifyBtn" disabled type="button" class="btn">Download Grid Verification PNG</button>
+                        </div>
+                    </section>
+                </aside>
+
+                <!-- Interactive Canvases -->
+                <section class="stage">
+                    <div class="panel toolbar">
+                        <div class="btn-row" id="viewModeGroup">
+                            <button type="button" data-view="split" class="btn view-mode-btn">Side-by-Side</button>
+                            <button type="button" data-view="source" class="btn view-mode-btn">Source Mesh</button>
+                            <button type="button" data-view="preview" class="btn view-mode-btn">Rectified Preview</button>
+                        </div>
+                        <label>
+                            <input id="previewGridOverlayToggle" type="checkbox" checked>
+                            <span>Show verification grid on preview</span>
+                        </label>
+                    </div>
+
+                    <div id="dropZone" class="panel dropzone">
+                        <div id="emptyState" class="empty checker-bg">
+                            <div class="panel panel--cornered">
+                                <h2>Drop a Battlemap Photo Here</h2>
+                                <p>Supports PNG, JPG, and WEBP. Drag-and-drop a photo of a skewed grid battlemap, or load the built-in skewed sample map to try the grid mesh right away.</p>
+                                <div class="btn-row">
+                                    <button id="emptyUploadBtn" type="button" class="btn btn--primary">Choose Image File</button>
+                                    <button id="emptySampleBtn" type="button" class="btn">Try Skewed Sample</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="workspacePanes" class="panes split">
+                            <div id="sourcePane" class="pane">
+                                <div class="pane__bar">
+                                    <span>Source Photo &amp; Grid Mesh</span>
+                                    <div class="zoom">
+                                        <button id="srcZoomOutBtn" type="button" title="Zoom Out (-)" class="btn btn--small">−</button>
+                                        <button id="srcZoomFitBtn" type="button" title="Fit to View (0)" class="btn btn--small">Fit</button>
+                                        <button id="srcZoomInBtn" type="button" title="Zoom In (+)" class="btn btn--small">+</button>
+                                        <button id="srcZoom100Btn" type="button" title="1:1 Native Pixels (1)" class="btn btn--small">1:1</button>
+                                    </div>
+                                </div>
+                                <div id="sourceCanvasWrap" class="canvas-wrap checker-bg">
+                                    <canvas id="sourceCanvas" class="interactive-canvas"></canvas>
+                                    <div class="canvas-hint">Scroll: Zoom • Space/Right-Drag: Pan</div>
+                                </div>
+                            </div>
+
+                            <div id="previewPane" class="pane">
+                                <div class="pane__bar">
+                                    <span>Live Flattened 2D Preview</span>
+                                    <div class="zoom">
+                                        <button id="prevZoomOutBtn" type="button" title="Zoom Out" class="btn btn--small">−</button>
+                                        <button id="prevZoomFitBtn" type="button" title="Fit Preview" class="btn btn--small">Fit</button>
+                                        <button id="prevZoomInBtn" type="button" title="Zoom In" class="btn btn--small">+</button>
+                                    </div>
+                                </div>
+                                <div id="previewCanvasWrap" class="canvas-wrap checker-bg">
+                                    <canvas id="previewCanvas" class="interactive-canvas"></canvas>
+                                    <div class="canvas-hint">Scroll: Zoom • Drag: Pan</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <a href="index.html" class="back-link">Back to Home</a>
+        </div>
+    </main>
+
+  <script>
+    /**
+     * Battlemap Grid Rectifier
+     * Single-file application combining:
+     *  1. Projective Homography solver (8-DOF linear least squares / Gaussian elimination)
+     *  2. Multi-point interior node refinement via local bilinear + homography blend
+     *  3. Interactive draggable grid mesh with corner-driven perspective interpolation
+     *  4. Sub-pixel magnifier loupe while dragging handles
+     *  5. Detail-preserving max local pixel density (tilePx) & VTT-aligned export
+     *  6. Single-pass per-pixel inverse warp (bicubic on export)
+     */
+
+    const state = {
+      image: null,           // HTMLImageElement or ImageBitmap
+      imgWidth: 0,
+      imgHeight: 0,
+      gridN: 3,              // Divisions across & down per patch (default 3x3)
+      patches: [],           // Array of { id, name, color, gridN, offsetCol, offsetRow, nodes: [r][c] { x, y, pinned } }
+      activePatchIdx: 0,
+      showSubgrid: true,
+      showLoupe: true,
+      showPreviewGrid: true,
+      viewMode: 'split',     // 'split' | 'source' | 'preview'
+      exportMode: 'full',    // 'full' | 'crop'
+
+      // Dragging & pointer state
+      draggingNode: null,    // { patchIdx, r, c }
+      hoveredNode: null,     // { patchIdx, r, c }
+      pointerCanvasPos: null,// { x, y } in source viewport canvas CSS coords
+      isSpaceDown: false,
+
+      srcView: { scale: 1, offsetX: 0, offsetY: 0, isFit: true, isPanning: false, panStartX: 0, panStartY: 0, panOrigOffsetX: 0, panOrigOffsetY: 0 },
+      prevView: { scale: 1, offsetX: 0, offsetY: 0, isFit: true, isPanning: false, panStartX: 0, panStartY: 0 },
+
+      fileBaseName: 'battlemap',
+      pixels: null,          // ImageData of the full-resolution source
+      preview: null,         // Result of the last preview render
+      warpDirty: true,
+      renderQueued: false,
+      exporting: false,
+      arms: [],              // [{ id, parent: {type:'node',r,c} | {type:'arm',armId,k}, dir, count, end:{x,y} }]
+      nextArmId: 1,
+      selectedArmId: null,
+      armMode: false,
+      armDraft: null,        // { start, cur } while dragging out a new arm
+      hoverStart: null,
+      draggingArm: null,
+      armChips: [],
+      cropPoints: [],        // [{ x, y }] image coords that Crop to Grid must include
+      placingCrop: false,
+      draggingCrop: null,    // index into cropPoints
+    };
+
+    const els = {
+      fileInput: document.getElementById('fileInput'),
+      sampleBtn: document.getElementById('sampleBtn'),
+      statusBanner: document.getElementById('statusBanner'),
+      statusText: document.getElementById('statusText'),
+      dismissStatusBtn: document.getElementById('dismissStatusBtn'),
+      nodeCountBadge: document.getElementById('nodeCountBadge'),
+      armModeBtn: document.getElementById('armModeBtn'),
+      armListGroup: document.getElementById('armListGroup'),
+      armEmptyHint: document.getElementById('armEmptyHint'),
+      armEditor: document.getElementById('armEditor'),
+      armDesc: document.getElementById('armDesc'),
+      armDeleteBtn: document.getElementById('armDeleteBtn'),
+      armCountDec: document.getElementById('armCountDec'),
+      armCountInput: document.getElementById('armCountInput'),
+      armCountInc: document.getElementById('armCountInc'),
+      armSuggest: document.getElementById('armSuggest'),
+      armSuggestText: document.getElementById('armSuggestText'),
+      armSuggestBtn: document.getElementById('armSuggestBtn'),
+      subgridToggle: document.getElementById('subgridToggle'),
+      loupeToggle: document.getElementById('loupeToggle'),
+      interpolateBtn: document.getElementById('interpolateBtn'),
+      resetCornersBtn: document.getElementById('resetCornersBtn'),
+      tilePxReadout: document.getElementById('tilePxReadout'),
+      outDimReadout: document.getElementById('outDimReadout'),
+      srcDimReadout: document.getElementById('srcDimReadout'),
+      gridDimReadout: document.getElementById('gridDimReadout'),
+      exportCleanBtn: document.getElementById('exportCleanBtn'),
+      exportVerifyBtn: document.getElementById('exportVerifyBtn'),
+      previewGridOverlayToggle: document.getElementById('previewGridOverlayToggle'),
+      cropPlaceBtn: document.getElementById('cropPlaceBtn'),
+      cropClearBtn: document.getElementById('cropClearBtn'),
+      cropCountBadge: document.getElementById('cropCountBadge'),
+      emptyState: document.getElementById('emptyState'),
+      emptyUploadBtn: document.getElementById('emptyUploadBtn'),
+      emptySampleBtn: document.getElementById('emptySampleBtn'),
+      workspacePanes: document.getElementById('workspacePanes'),
+      sourcePane: document.getElementById('sourcePane'),
+      previewPane: document.getElementById('previewPane'),
+      sourceCanvasWrap: document.getElementById('sourceCanvasWrap'),
+      sourceCanvas: document.getElementById('sourceCanvas'),
+      previewCanvasWrap: document.getElementById('previewCanvasWrap'),
+      previewCanvas: document.getElementById('previewCanvas'),
+      srcZoomOutBtn: document.getElementById('srcZoomOutBtn'),
+      srcZoomFitBtn: document.getElementById('srcZoomFitBtn'),
+      srcZoomInBtn: document.getElementById('srcZoomInBtn'),
+      srcZoom100Btn: document.getElementById('srcZoom100Btn'),
+      prevZoomOutBtn: document.getElementById('prevZoomOutBtn'),
+      prevZoomFitBtn: document.getElementById('prevZoomFitBtn'),
+      prevZoomInBtn: document.getElementById('prevZoomInBtn'),
+    };
+
+    const previewBuffer = document.createElement('canvas');
+
+    function showStatus(message) {
+      els.statusText.textContent = message;
+      els.statusBanner.classList.remove('hidden');
+    }
+
+    function hideStatus() {
+      els.statusBanner.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // Projective Homography Solver
+    // Matrices are row-major arrays of 9. w > 0 marks the visible side of the horizon.
+    // =========================================================================
+
+    function multiply3x3(a, b) {
+      const out = new Array(9);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          out[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c];
+        }
+      }
+      return out;
+    }
+
+    function invert3x3(m) {
+      const [a, b, c, d, e, f, g, h, i] = m;
+      const A = e * i - f * h;
+      const B = f * g - d * i;
+      const C = d * h - e * g;
+      const det = a * A + b * B + c * C;
+      if (!Number.isFinite(det) || Math.abs(det) < 1e-30) return null;
+      return [
+        A / det, (c * h - b * i) / det, (b * f - c * e) / det,
+        B / det, (a * i - c * g) / det, (c * d - a * f) / det,
+        C / det, (b * g - a * h) / det, (a * e - b * d) / det,
+      ];
+    }
+
+    function applyHomography(H, x, y) {
+      const w = H[6] * x + H[7] * y + H[8];
+      if (!(w > 1e-12)) return null;
+      return { x: (H[0] * x + H[1] * y + H[2]) / w, y: (H[3] * x + H[4] * y + H[5]) / w };
+    }
+
+    // Shifts points to their centroid and scales to mean distance sqrt(2) for numerical stability.
+    function normalizingTransform(pts) {
+      let cx = 0, cy = 0, d = 0;
+      for (const p of pts) { cx += p.x; cy += p.y; }
+      cx /= pts.length;
+      cy /= pts.length;
+      for (const p of pts) d += Math.hypot(p.x - cx, p.y - cy);
+      d /= pts.length;
+      const s = d > 1e-12 ? Math.SQRT2 / d : 1;
+      return [s, 0, -s * cx, 0, s, -s * cy, 0, 0, 1];
+    }
+
+    function solveLinearSystem(A, b) {
+      const n = b.length;
+      for (let col = 0; col < n; col++) {
+        let pivot = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(A[r][col]) > Math.abs(A[pivot][col])) pivot = r;
+        }
+        if (Math.abs(A[pivot][col]) < 1e-10) return null;
+        [A[col], A[pivot]] = [A[pivot], A[col]];
+        [b[col], b[pivot]] = [b[pivot], b[col]];
+        for (let r = col + 1; r < n; r++) {
+          const f = A[r][col] / A[col][col];
+          for (let c = col; c < n; c++) A[r][c] -= f * A[col][c];
+          b[r] -= f * b[col];
+        }
+      }
+      const x = new Array(n).fill(0);
+      for (let r = n - 1; r >= 0; r--) {
+        let sum = b[r];
+        for (let c = r + 1; c < n; c++) sum -= A[r][c] * x[c];
+        x[r] = sum / A[r][r];
+      }
+      return x;
+    }
+
+    /** Least-squares homography mapping src[i] -> dst[i] (4 or more points). */
+    function computeHomography(src, dst) {
+      if (src.length < 4 || src.length !== dst.length) return null;
+      const Ts = normalizingTransform(src);
+      const Td = normalizingTransform(dst);
+      const AtA = Array.from({ length: 8 }, () => new Array(8).fill(0));
+      const Atb = new Array(8).fill(0);
+
+      const accumulate = (row, value) => {
+        for (let i = 0; i < 8; i++) {
+          Atb[i] += row[i] * value;
+          for (let j = 0; j < 8; j++) AtA[i][j] += row[i] * row[j];
+        }
+      };
+
+      for (let k = 0; k < src.length; k++) {
+        const x = Ts[0] * src[k].x + Ts[2];
+        const y = Ts[4] * src[k].y + Ts[5];
+        const u = Td[0] * dst[k].x + Td[2];
+        const v = Td[4] * dst[k].y + Td[5];
+        accumulate([x, y, 1, 0, 0, 0, -u * x, -u * y], u);
+        accumulate([0, 0, 0, x, y, 1, -v * x, -v * y], v);
+      }
+
+      const h = solveLinearSystem(AtA, Atb);
+      if (!h) return null;
+      const TdInv = invert3x3(Td);
+      if (!TdInv) return null;
+      return multiply3x3(TdInv, multiply3x3([...h, 1], Ts));
+    }
+
+    // =========================================================================
+    // View Transforms (zoom & pan)
+    // =========================================================================
+
+    function getElementCanvasCoords(e, element) {
+      const rect = element.getBoundingClientRect();
+      return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    }
+
+    function srcImageToScreen(x, y) {
+      const v = state.srcView;
+      return { x: x * v.scale + v.offsetX, y: y * v.scale + v.offsetY };
+    }
+
+    function srcScreenToImage(x, y) {
+      const v = state.srcView;
+      return { x: (x - v.offsetX) / v.scale, y: (y - v.offsetY) / v.scale };
+    }
+
+    function fitView(view, wrap, contentW, contentH) {
+      const vpW = wrap.clientWidth;
+      const vpH = wrap.clientHeight;
+      if (!vpW || !vpH || !contentW || !contentH) return;
+      view.scale = Math.min((vpW - 24) / contentW, (vpH - 24) / contentH);
+      if (!(view.scale > 0)) view.scale = 1;
+      view.offsetX = (vpW - contentW * view.scale) / 2;
+      view.offsetY = (vpH - contentH * view.scale) / 2;
+      view.isFit = true;
+    }
+
+    function fitSourceView() {
+      fitView(state.srcView, els.sourceCanvasWrap, state.imgWidth, state.imgHeight);
+      updateZoomLabels();
+      scheduleRender();
+    }
+
+    function fitPreviewView() {
+      state.prevView.isFit = true;
+      if (state.preview) {
+        fitView(state.prevView, els.previewCanvasWrap, state.preview.fullW, state.preview.fullH);
+      }
+      updateZoomLabels();
+      scheduleRender();
+    }
+
+    function zoomView(view, newScale, cx, cy) {
+      const s = Math.max(0.02, Math.min(16, newScale));
+      const k = s / view.scale;
+      view.offsetX = cx - (cx - view.offsetX) * k;
+      view.offsetY = cy - (cy - view.offsetY) * k;
+      view.scale = s;
+      view.isFit = false;
+      updateZoomLabels();
+      scheduleRender();
+    }
+
+    function zoomAtCenter(view, wrap, factor) {
+      zoomView(view, view.scale * factor, wrap.clientWidth / 2, wrap.clientHeight / 2);
+    }
+
+    function updateZoomLabels() {
+      const label = (v) => (v.isFit ? 'Fit' : `${Math.round(v.scale * 100)}%`);
+      els.srcZoomFitBtn.textContent = label(state.srcView);
+      els.prevZoomFitBtn.textContent = label(state.prevView);
+    }
+
+    // Matches the canvas backing store to its on-screen size and returns a CSS-pixel context.
+    function prepareViewportCanvas(canvas, wrap) {
+      const dpr = window.devicePixelRatio || 1;
+      const vpW = wrap.clientWidth;
+      const vpH = wrap.clientHeight;
+      const w = Math.max(1, Math.round(vpW * dpr));
+      const h = Math.max(1, Math.round(vpH * dpr));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, vpW, vpH);
+      return { ctx, vpW, vpH };
+    }
+
+    // =========================================================================
+    // Render Loop
+    // =========================================================================
+
+    function scheduleRender() {
+      if (state.renderQueued) return;
+      state.renderQueued = true;
+      requestAnimationFrame(() => {
+        state.renderQueued = false;
+        renderAll();
+      });
+    }
+
+    function renderAll() {
+      if (!state.image) return;
+
+      if (state.viewMode !== 'preview') {
+        const { ctx, vpW, vpH } = prepareViewportCanvas(els.sourceCanvas, els.sourceCanvasWrap);
+        const v = state.srcView;
+        ctx.imageSmoothingEnabled = v.scale < 3;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(state.image, v.offsetX, v.offsetY, state.imgWidth * v.scale, state.imgHeight * v.scale);
+        drawSourceMeshOverlay(ctx, vpW, vpH);
+      }
+
+      if (state.warpDirty) {
+        const result = renderRectifiedToCanvas(previewBuffer, state.draggingNode ? 350000 : 2500000);
+        state.preview = result;
+        state.warpDirty = false;
+        updateReadouts(result);
+        if (result && state.prevView.isFit) {
+          fitView(state.prevView, els.previewCanvasWrap, result.fullW, result.fullH);
+        }
+      }
+
+      if (state.viewMode !== 'source') drawPreview();
+    }
+
+    function drawPreview() {
+      const { ctx } = prepareViewportCanvas(els.previewCanvas, els.previewCanvasWrap);
+      const p = state.preview;
+      if (!p) return;
+      const v = state.prevView;
+      const w = p.fullW * v.scale;
+      const h = p.fullH * v.scale;
+      ctx.imageSmoothingEnabled = v.scale < 3;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(previewBuffer, v.offsetX, v.offsetY, w, h);
+      if (state.showPreviewGrid) {
+        drawVerificationGrid(ctx, v.offsetX, v.offsetY, w, h, p.tilePx * v.scale, -p.minX * v.scale, -p.minY * v.scale, 1);
+      }
+    }
+
+    // Draws grid lines every `step` units, phased so grid coordinate (0,0) falls at (left + zeroX, top + zeroY).
+    function drawVerificationGrid(ctx, left, top, w, h, step, zeroX, zeroY, lineWidth) {
+      if (step < 3) return;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(232, 121, 249, 0.8)';
+      ctx.lineWidth = lineWidth;
+      ctx.beginPath();
+      for (let x = ((zeroX % step) + step) % step; x <= w + 0.5; x += step) {
+        ctx.moveTo(left + x, top);
+        ctx.lineTo(left + x, top + h);
+      }
+      for (let y = ((zeroY % step) + step) % step; y <= h + 0.5; y += step) {
+        ctx.moveTo(left, top + y);
+        ctx.lineTo(left + w, top + y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Whole-image size in grid squares (always whole numbers; the bounds snap to square edges).
+    function gridDims(plan) {
+      const fmt = (v) => Number(v.toFixed(2));
+      return { cols: fmt(plan.fullW / plan.tilePx), rows: fmt(plan.fullH / plan.tilePx) };
+    }
+
+    function formatGridDims(plan) {
+      const { cols, rows } = gridDims(plan);
+      return `${cols} × ${rows}`;
+    }
+
+    function updateReadouts(result) {
+      els.srcDimReadout.textContent = state.image ? `${state.imgWidth} × ${state.imgHeight}` : 'No image loaded';
+      els.exportCleanBtn.disabled = !result || state.exporting;
+      els.exportVerifyBtn.disabled = !result || state.exporting;
+      const plan = result ? planOutput(true) : null;
+      if (!plan) {
+        els.tilePxReadout.textContent = '—';
+        els.outDimReadout.textContent = '—';
+        els.gridDimReadout.textContent = '—';
+        if (state.image) showStatus('Grid is degenerate: make sure patch corners are not collapsed or collinear.');
+        return;
+      }
+      const capped = plan.totalScale < 1;
+      els.gridDimReadout.textContent = `${formatGridDims(plan)} squares`;
+      els.tilePxReadout.textContent = `${plan.effectiveTilePx} px / sq`;
+      els.outDimReadout.textContent = `${plan.drawW} × ${plan.drawH}${capped ? ' (capped)' : ''}`;
+      els.outDimReadout.title = capped
+        ? `Reduced from ${plan.fullW} × ${plan.fullH} to fit browser canvas limits. "Crop to Grid" may avoid this.`
+        : `${plan.drawW} × ${plan.drawH}`;
+    }
+    // =========================================================================
+    // Multi-Patch Grid Mesh Initialization & Perspective Interpolation
+    // =========================================================================
+
+    const PATCH_PALETTE = [
+      { name: 'Patch #1', stroke: 'rgba(251, 191, 36, 0.92)', corner: '#f59e0b', cornerActive: '#fde047', pillBg: 'bg-amber-500/20', pillBorder: 'border-amber-400', pillText: 'text-amber-300', hex: '#fbbf24' },
+      { name: 'Patch #2', stroke: 'rgba(56, 189, 248, 0.92)', corner: '#0ea5e9', cornerActive: '#7dd3fc', pillBg: 'bg-sky-500/20', pillBorder: 'border-sky-400', pillText: 'text-sky-300', hex: '#38bdf8' },
+      { name: 'Patch #3', stroke: 'rgba(52, 211, 153, 0.92)', corner: '#10b981', cornerActive: '#6ee7b7', pillBg: 'bg-emerald-500/20', pillBorder: 'border-emerald-400', pillText: 'text-emerald-300', hex: '#34d399' },
+      { name: 'Patch #4', stroke: 'rgba(244, 114, 182, 0.92)', corner: '#ec4899', cornerActive: '#f9a8d4', pillBg: 'bg-pink-500/20', pillBorder: 'border-pink-400', pillText: 'text-pink-300', hex: '#f472b6' },
+      { name: 'Patch #5', stroke: 'rgba(167, 139, 250, 0.92)', corner: '#8b5cf6', cornerActive: '#c4b5fd', pillBg: 'bg-violet-500/20', pillBorder: 'border-violet-400', pillText: 'text-violet-300', hex: '#a78bfa' },
+    ];
+
+    function createPatchObject(index, gridN, topLeft, topRight, botRight, botLeft, offsetCol = 0, offsetRow = 0) {
+      const palette = PATCH_PALETTE[index % PATCH_PALETTE.length];
+      const nodes = [];
+      for (let r = 0; r <= gridN; r++) {
+        const rowArr = [];
+        for (let c = 0; c <= gridN; c++) {
+          const isCorner = (r === 0 || r === gridN) && (c === 0 || c === gridN);
+          rowArr.push({ x: 0, y: 0, pinned: isCorner });
+        }
+        nodes.push(rowArr);
+      }
+
+      const patch = {
+        id: Date.now() + Math.random(),
+        name: `Patch #${index + 1}`,
+        palette,
+        gridN,
+        offsetCol,
+        offsetRow,
+        nodes,
+      };
+      interpolatePatchFromCorners(patch, topLeft, topRight, botRight, botLeft, true);
+      return patch;
+    }
+
+    function initDefaultGrid() {
+      if (!state.imgWidth || !state.imgHeight) return;
+      const n = state.gridN;
+      // Place initial Patch #1 over a clear ~36% region in the upper-left/center area
+      // so it is fast to snap onto a 3x3 block and leaves room for Patch #2+
+      const startX = state.imgWidth * 0.14;
+      const startY = state.imgHeight * 0.14;
+      const w = state.imgWidth * 0.36;
+      const h = state.imgHeight * 0.36;
+
+      const p1 = createPatchObject(
+        0,
+        n,
+        { x: startX, y: startY },
+        { x: startX + w, y: startY },
+        { x: startX + w, y: startY + h },
+        { x: startX, y: startY + h },
+        0,
+        0
+      );
+
+      state.patches = [p1];
+      state.arms = [];
+      state.selectedArmId = null;
+      state.activePatchIdx = 0;
+      refreshArmUI();
+    }
+
+    /**
+     * Projects normalized grid coordinates (u, v) in [0..1]^2 through the homography
+     * defined by the 4 outer corners (TL, TR, BR, BL) of a given patch.
+     */
+    function interpolatePatchFromCorners(patch, tl, tr, br, bl, forceAll = false) {
+      const n = patch.gridN;
+      const unitSquare = [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+        { x: 0, y: 1 },
+      ];
+      const quadPts = [tl, tr, br, bl];
+      const H = computeHomography(unitSquare, quadPts);
+
+      for (let r = 0; r <= n; r++) {
+        const v = r / n;
+        for (let c = 0; c <= n; c++) {
+          const u = c / n;
+          const node = patch.nodes[r][c];
+          if (!forceAll && node.pinned) continue;
+
+          let pt = H ? applyHomography(H, u, v) : null;
+          if (!pt || !Number.isFinite(pt.x) || !Number.isFinite(pt.y)) {
+            const topX = tl.x + (tr.x - tl.x) * u;
+            const topY = tl.y + (tr.y - tl.y) * u;
+            const botX = bl.x + (br.x - bl.x) * u;
+            const botY = bl.y + (br.y - bl.y) * u;
+            pt = {
+              x: topX + (botX - topX) * v,
+              y: topY + (botY - topY) * v,
+            };
+          }
+          node.x = pt.x;
+          node.y = pt.y;
+        }
+      }
+    }
+
+    function autoInterpolateInterior() {
+      const patch = state.patches[state.activePatchIdx];
+      if (!patch) return;
+      const n = patch.gridN;
+      const tl = patch.nodes[0][0];
+      const tr = patch.nodes[0][n];
+      const br = patch.nodes[n][n];
+      const bl = patch.nodes[n][0];
+
+      for (let r = 0; r <= n; r++) {
+        for (let c = 0; c <= n; c++) {
+          const isCorner = (r === 0 || r === n) && (c === 0 || c === n);
+          patch.nodes[r][c].pinned = isCorner;
+        }
+      }
+      interpolatePatchFromCorners(patch, tl, tr, br, bl, true);
+      state.warpDirty = true;
+      showStatus(`Interior nodes re-interpolated for ${patch.name}.`);
+      scheduleRender();
+    }
+
+    function snapResetCorners() {
+      if (!state.image) return;
+      initDefaultGrid();
+      fitSourceView();
+      fitPreviewView();
+      state.warpDirty = true;
+      showStatus('Reset the anchor patch and cleared all arms.');
+      scheduleRender();
+    }
+
+    // =========================================================================
+    // Detail-Preserving Pixel Density (tilePx) Calculation
+    // =========================================================================
+
+    /**
+     * Measures pixel distances between adjacent grid nodes across ALL active patches
+     * in full-resolution image space and sets output pixels-per-square (tilePx) to the
+     * MAXIMUM local pixel density (rounded up), ensuring zero detail loss anywhere.
+     */
+    function computeMaxTilePx() {
+      let maxDist = 0;
+
+      for (const patch of state.patches) {
+        const n = patch.gridN;
+        for (let r = 0; r <= n; r++) {
+          for (let c = 0; c <= n; c++) {
+            const p = patch.nodes[r][c];
+            if (c < n) {
+              const right = patch.nodes[r][c + 1];
+              const dRight = Math.hypot(right.x - p.x, right.y - p.y);
+              if (dRight > maxDist) maxDist = dRight;
+            }
+            if (r < n) {
+              const down = patch.nodes[r + 1][c];
+              const dDown = Math.hypot(down.x - p.x, down.y - p.y);
+              if (dDown > maxDist) maxDist = dDown;
+            }
+          }
+        }
+      }
+
+      if (state.arms.length) {
+        const H = fitGridHomography(null);
+        const grids = computeArmGrids();
+        if (H) {
+          for (const arm of state.arms) {
+            const gr = grids.get(arm.id);
+            if (!gr) continue;
+            const d = ARM_DIRS[arm.dir];
+            for (let k = 0; k <= arm.count; k++) {
+              const gx = gr.G0.x + d.dc * k;
+              const gy = gr.G0.y + d.dr * k;
+              const a = applyHomography(H, gx, gy);
+              if (!a) continue;
+              for (const [sx, sy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const b = applyHomography(H, gx + sx, gy + sy);
+                if (b) maxDist = Math.max(maxDist, Math.hypot(b.x - a.x, b.y - a.y));
+              }
+            }
+          }
+        }
+      }
+
+      if (!Number.isFinite(maxDist) || maxDist < 4) return 100;
+      return Math.min(600, Math.max(16, Math.ceil(maxDist)));
+    }
+
+    // =========================================================================
+    // Real-Time Multi-Patch Least-Squares Homography + Local Warp Engine
+    // =========================================================================
+
+    /**
+     * Collects all grid nodes from ALL patches as (src: image coords, dst: combined grid coords in `tilePx` units).
+     */
+    function getCorrespondences(tilePx) {
+      const obs = getObservations();
+      return {
+        src: obs.map((o) => ({ x: o.s.x, y: o.s.y })),
+        dst: obs.map((o) => ({ x: o.g.x * tilePx, y: o.g.y * tilePx })),
+      };
+    }
+
+    /**
+     * Checks if any interior nodes within a patch have been manually moved away from
+     * that patch's own 4-corner homography (only applies in single-patch local-warp mode).
+     */
+    function hasInteriorRefinements(tilePx) {
+      if (state.arms.length) return false;
+      const patch = state.patches[0];
+      const n = patch.gridN;
+      const cornerSrc = [
+        { x: patch.nodes[0][0].x, y: patch.nodes[0][0].y },
+        { x: patch.nodes[0][n].x, y: patch.nodes[0][n].y },
+        { x: patch.nodes[n][n].x, y: patch.nodes[n][n].y },
+        { x: patch.nodes[n][0].x, y: patch.nodes[n][0].y },
+      ];
+      const cornerDst = [
+        { x: 0, y: 0 },
+        { x: n * tilePx, y: 0 },
+        { x: n * tilePx, y: n * tilePx },
+        { x: 0, y: n * tilePx },
+      ];
+      const H = computeHomography(cornerSrc, cornerDst);
+      if (!H) return false;
+
+      for (let r = 0; r <= n; r++) {
+        for (let c = 0; c <= n; c++) {
+          const isCorner = (r === 0 || r === n) && (c === 0 || c === n);
+          if (isCorner) continue;
+          const expected = applyHomography(H, patch.nodes[r][c].x, patch.nodes[r][c].y);
+          if (!expected) continue;
+          const actualX = c * tilePx;
+          const actualY = r * tilePx;
+          if (Math.hypot(expected.x - actualX, expected.y - actualY) > 1.5) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
+
+    /**
+     * Computes the output bounding box in rectified grid-pixel coordinates across all patches.
+     */
+    function computeOutputBounds(H_dstToSrc, tilePx) {
+      const { minC: gridMinC, minR: gridMinR, maxC: gridMaxC, maxR: gridMaxR } = getGridExtents();
+
+      if (state.exportMode === 'crop') {
+        // Start from the patches, then grow to include every crop anchor point.
+        let loC = gridMinC, loR = gridMinR, hiC = gridMaxC, hiR = gridMaxR;
+        const toGrid = invert3x3(H_dstToSrc);
+        const limit = 3 * Math.max(state.imgWidth, state.imgHeight) / tilePx;
+        if (toGrid) {
+          for (const pt of state.cropPoints) {
+            const m = applyHomography(toGrid, pt.x, pt.y);
+            if (!m || !Number.isFinite(m.x) || !Number.isFinite(m.y)) continue;
+            const c = Math.max(-limit, Math.min(limit, m.x / tilePx));
+            const r = Math.max(-limit, Math.min(limit, m.y / tilePx));
+            loC = Math.min(loC, Math.floor(c + 1e-6));
+            hiC = Math.max(hiC, Math.ceil(c - 1e-6));
+            loR = Math.min(loR, Math.floor(r + 1e-6));
+            hiR = Math.max(hiR, Math.ceil(r - 1e-6));
+          }
+        }
+        return {
+          minX: loC * tilePx,
+          minY: loR * tilePx,
+          outW: Math.max(tilePx, Math.round((hiC - loC) * tilePx)),
+          outH: Math.max(tilePx, Math.round((hiR - loR) * tilePx)),
+        };
+      }
+
+      const w = state.imgWidth;
+      const h = state.imgHeight;
+
+      const invH = invert3x3(H_dstToSrc);
+      const borderPts = [];
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        borderPts.push({ x: t * w, y: 0 });
+        borderPts.push({ x: t * w, y: h });
+        borderPts.push({ x: 0, y: t * h });
+        borderPts.push({ x: w, y: t * h });
+      }
+
+      let minX = gridMinC * tilePx;
+      let minY = gridMinR * tilePx;
+      let maxX = gridMaxC * tilePx;
+      let maxY = gridMaxR * tilePx;
+
+      if (invH) {
+        for (const pt of borderPts) {
+          const mapped = applyHomography(invH, pt.x, pt.y);
+          if (mapped && Number.isFinite(mapped.x) && Number.isFinite(mapped.y)) {
+            if (mapped.x < minX) minX = mapped.x;
+            if (mapped.y < minY) minY = mapped.y;
+            if (mapped.x > maxX) maxX = mapped.x;
+            if (mapped.y > maxY) maxY = mapped.y;
+          }
+        }
+      }
+
+      // Limit runaway bounds when the horizon is close to the photo
+      const maxSpan = Math.max(3 * Math.max(w, h), tilePx * (gridMaxC - gridMinC + 20), tilePx * (gridMaxR - gridMinR + 20));
+      minX = Math.max(-maxSpan, Math.min(gridMinC * tilePx, Math.floor(minX / tilePx) * tilePx));
+      minY = Math.max(-maxSpan, Math.min(gridMinR * tilePx, Math.floor(minY / tilePx) * tilePx));
+      maxX = Math.min(maxSpan, Math.max(gridMaxC * tilePx, Math.ceil(maxX / tilePx) * tilePx));
+      maxY = Math.min(maxSpan, Math.max(gridMaxR * tilePx, Math.ceil(maxY / tilePx) * tilePx));
+
+      const outW = Math.max(tilePx, Math.round(maxX - minX));
+      const outH = Math.max(tilePx, Math.round(maxY - minY));
+
+      return { minX, minY, outW, outH };
+    }
+
+    // =========================================================================
+    // Per-Pixel Inverse Warp
+    // Every output pixel is mapped back into the source and resampled exactly once
+    // from the full-resolution pixels (bicubic on export, bilinear for preview).
+    // =========================================================================
+
+    /** Works out output geometry and the destination->source mapping. */
+    function planOutput(isExport, maxPixels = 36000000) {
+      if (!state.image || !state.patches.length) return null;
+
+      const tilePx = computeMaxTilePx();
+      const refine = hasInteriorRefinements(tilePx);
+      let { src, dst } = getCorrespondences(tilePx);
+      if (refine) {
+        // Base perspective comes from the 4 corners; interior nodes are applied as local offsets.
+        const n = state.patches[0].gridN;
+        const idx = [0, n, (n + 1) * n + n, (n + 1) * n];
+        src = idx.map((i) => src[i]);
+        dst = idx.map((i) => dst[i]);
+      }
+
+      const H_srcToDst = computeHomography(src, dst);
+      if (!H_srcToDst) return null;
+      const H_dstToSrc = invert3x3(H_srcToDst);
+      if (!H_dstToSrc) return null;
+
+      const { minX, minY, outW, outH } = computeOutputBounds(H_dstToSrc, tilePx);
+
+      let scale = Math.min(1, Math.sqrt(maxPixels / (outW * outH)));
+      if (isExport) scale = Math.min(scale, 16384 / outW, 16384 / outH);
+      let effectiveTilePx = tilePx;
+      if (isExport && scale < 1) {
+        // Keep a whole number of pixels per square so VTT grids line up.
+        effectiveTilePx = Math.max(1, Math.floor(tilePx * scale));
+        scale = effectiveTilePx / tilePx;
+      }
+
+      return {
+        tilePx,
+        effectiveTilePx,
+        refine,
+        H: H_dstToSrc,
+        minX,
+        minY,
+        fullW: outW,
+        fullH: outH,
+        totalScale: scale,
+        drawW: Math.max(1, Math.round(outW * scale)),
+        drawH: Math.max(1, Math.round(outH * scale)),
+      };
+    }
+
+    /**
+     * Source-space offsets for manually moved interior nodes: bilinear within each cell,
+     * fading to zero over one square outside the patch.
+     */
+    function makeRefinement(plan) {
+      if (!plan.refine) return null;
+      const patch = state.patches[0];
+      const n = patch.gridN;
+      const t = plan.tilePx;
+      const offsets = patch.nodes.map((row, r) => row.map((node, c) => {
+        const base = applyHomography(plan.H, c * t, r * t);
+        return base ? { x: node.x - base.x, y: node.y - base.y } : { x: 0, y: 0 };
+      }));
+      const out = { x: 0, y: 0 };
+      return (dx, dy) => {
+        const gu = dx / t;
+        const gv = dy / t;
+        const u = Math.max(0, Math.min(n, gu));
+        const v = Math.max(0, Math.min(n, gv));
+        const fade = Math.max(0, 1 - Math.hypot(gu - u, gv - v));
+        const c = Math.min(n - 1, Math.floor(u));
+        const r = Math.min(n - 1, Math.floor(v));
+        const fu = u - c;
+        const fv = v - r;
+        const a = offsets[r][c], b = offsets[r][c + 1], d = offsets[r + 1][c], e = offsets[r + 1][c + 1];
+        out.x = fade * ((a.x * (1 - fu) + b.x * fu) * (1 - fv) + (d.x * (1 - fu) + e.x * fu) * fv);
+        out.y = fade * ((a.y * (1 - fu) + b.y * fu) * (1 - fv) + (d.y * (1 - fu) + e.y * fu) * fv);
+        return out;
+      };
+    }
+
+    // Catmull-Rom weights: passes exactly through source pixels, so aligned pixels are unchanged.
+    function cubicWeights(t, w) {
+      const t2 = t * t;
+      const t3 = t2 * t;
+      w[0] = -0.5 * t3 + t2 - 0.5 * t;
+      w[1] = 1.5 * t3 - 2.5 * t2 + 1;
+      w[2] = -1.5 * t3 + 2 * t2 + 0.5 * t;
+      w[3] = 0.5 * t3 - 0.5 * t2;
+    }
+
+    function makeSampler(pixels, bicubic) {
+      const { data, width, height } = pixels;
+      const taps = bicubic ? 4 : 2;
+      const wx = new Float64Array(4);
+      const wy = new Float64Array(4);
+      const xs = new Int32Array(4);
+      // Adds the colour at source position (sx, sy) into acc[0..3] (alpha-weighted).
+      return (sx, sy, acc) => {
+        if (!(sx >= 0 && sy >= 0 && sx <= width && sy <= height)) return;
+        const px = sx - 0.5;
+        const py = sy - 0.5;
+        let x0 = Math.floor(px);
+        let y0 = Math.floor(py);
+        const fx = px - x0;
+        const fy = py - y0;
+        if (bicubic) {
+          cubicWeights(fx, wx);
+          cubicWeights(fy, wy);
+          x0 -= 1;
+          y0 -= 1;
+        } else {
+          wx[0] = 1 - fx; wx[1] = fx;
+          wy[0] = 1 - fy; wy[1] = fy;
+        }
+        for (let i = 0; i < taps; i++) xs[i] = Math.max(0, Math.min(width - 1, x0 + i));
+        for (let j = 0; j < taps; j++) {
+          const row = Math.max(0, Math.min(height - 1, y0 + j)) * width;
+          for (let i = 0; i < taps; i++) {
+            const k = (row + xs[i]) * 4;
+            const a = data[k + 3];
+            const weight = wx[i] * wy[j];
+            const wa = weight * a / 255;
+            acc[0] += data[k] * wa;
+            acc[1] += data[k + 1] * wa;
+            acc[2] += data[k + 2] * wa;
+            acc[3] += weight * a;
+          }
+        }
+      };
+    }
+
+    function makeStripRenderer(plan, highQuality) {
+      const H = plan.H;
+      const refine = makeRefinement(plan);
+      const sample = makeSampler(state.pixels, highQuality);
+      const inv = 1 / plan.totalScale;
+      const acc = new Float64Array(4);
+
+      const addSample = (dx, dy) => {
+        const w = H[6] * dx + H[7] * dy + H[8];
+        if (!(w > 1e-12)) return;
+        let sx = (H[0] * dx + H[1] * dy + H[2]) / w;
+        let sy = (H[3] * dx + H[4] * dy + H[5]) / w;
+        if (refine) {
+          const o = refine(dx, dy);
+          sx += o.x;
+          sy += o.y;
+        }
+        sample(sx, sy, acc);
+      };
+
+      // Sub-samples per axis: >1 only where the source is much denser than the output (prevents aliasing).
+      const subSamples = (dx, dy) => {
+        const a = applyHomography(H, dx, dy);
+        const b = applyHomography(H, dx + inv, dy);
+        const c = applyHomography(H, dx, dy + inv);
+        if (!a || !b || !c) return 1;
+        const step = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - a.x, c.y - a.y));
+        return step > 1.5 ? Math.min(4, Math.ceil(step - 0.5)) : 1;
+      };
+
+      return (imageData, y0) => {
+        const out = imageData.data;
+        let k = 0;
+        for (let y = 0; y < imageData.height; y++) {
+          let n = 1;
+          for (let x = 0; x < imageData.width; x++, k += 4) {
+            if (highQuality && (x & 31) === 0) {
+              n = subSamples(plan.minX + (x + 0.5) * inv, plan.minY + (y0 + y + 0.5) * inv);
+            }
+            acc.fill(0);
+            for (let j = 0; j < n; j++) {
+              const dy = plan.minY + (y0 + y + (j + 0.5) / n) * inv;
+              for (let i = 0; i < n; i++) addSample(plan.minX + (x + (i + 0.5) / n) * inv, dy);
+            }
+            const alpha = acc[3] / (n * n);
+            if (alpha > 0.5) {
+              const norm = 255 / acc[3];
+              out[k] = acc[0] * norm;
+              out[k + 1] = acc[1] * norm;
+              out[k + 2] = acc[2] * norm;
+              out[k + 3] = alpha;
+            } else {
+              out[k + 3] = 0;
+            }
+          }
+        }
+      };
+    }
+
+    /** Fast synchronous render used by the live preview. */
+    function renderRectifiedToCanvas(targetCanvas, maxPixels) {
+      const plan = planOutput(false, maxPixels);
+      if (!plan) return null;
+      targetCanvas.width = plan.drawW;
+      targetCanvas.height = plan.drawH;
+      const ctx = targetCanvas.getContext('2d');
+      const imageData = ctx.createImageData(plan.drawW, plan.drawH);
+      makeStripRenderer(plan, false)(imageData, 0);
+      ctx.putImageData(imageData, 0, 0);
+      return plan;
+    }
+
+    /** Full-quality render, in strips so the page stays responsive. */
+    async function renderExportCanvas(onProgress) {
+      const plan = planOutput(true);
+      if (!plan) return null;
+      const canvas = document.createElement('canvas');
+      canvas.width = plan.drawW;
+      canvas.height = plan.drawH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      const renderStrip = makeStripRenderer(plan, true);
+      const stripH = 128;
+      for (let y = 0; y < plan.drawH; y += stripH) {
+        const strip = ctx.createImageData(plan.drawW, Math.min(stripH, plan.drawH - y));
+        renderStrip(strip, y);
+        ctx.putImageData(strip, 0, y);
+        onProgress?.(Math.min(1, (y + stripH) / plan.drawH));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      return { canvas, plan };
+    }
+
+    // =========================================================================
+    // Source Mesh Rendering + Magnifier Loupe
+    // =========================================================================
+
+    function drawSourceMeshOverlay(ctx, vpW, vpH) {
+      if (!state.patches.length) return;
+      const scale = state.srcView.scale;
+      const toDisp = (pt) => srcImageToScreen(pt.x, pt.y);
+      const zoomShrink = scale > 2.5 ? 0.82 : 1.0;
+
+      // Render every patch in order, drawing active patch on top
+      const renderOrder = state.patches
+        .map((patch, idx) => ({ patch, idx }))
+        .sort((a, b) => (a.idx === state.activePatchIdx ? 1 : b.idx === state.activePatchIdx ? -1 : a.idx - b.idx));
+
+      for (const { patch, idx } of renderOrder) {
+        const n = patch.gridN;
+        const isPatchActive = idx === state.activePatchIdx;
+
+        // Optional half-square sub-grid lines
+        if (state.showSubgrid) {
+          ctx.save();
+          ctx.strokeStyle = isPatchActive ? 'rgba(148, 163, 184, 0.34)' : 'rgba(148, 163, 184, 0.16)';
+          ctx.lineWidth = 1;
+          ctx.setLineDash([4, 4]);
+
+          for (let r = 0; r < n; r++) {
+            for (let c = 0; c < n; c++) {
+              const p00 = toDisp(patch.nodes[r][c]);
+              const p10 = toDisp(patch.nodes[r][c + 1]);
+              const p11 = toDisp(patch.nodes[r + 1][c + 1]);
+              const p01 = toDisp(patch.nodes[r + 1][c]);
+
+              const midTop = { x: (p00.x + p10.x) * 0.5, y: (p00.y + p10.y) * 0.5 };
+              const midBot = { x: (p01.x + p11.x) * 0.5, y: (p01.y + p11.y) * 0.5 };
+              const midLeft = { x: (p00.x + p01.x) * 0.5, y: (p00.y + p01.y) * 0.5 };
+              const midRight = { x: (p10.x + p11.x) * 0.5, y: (p10.y + p11.y) * 0.5 };
+
+              ctx.beginPath();
+              ctx.moveTo(midTop.x, midTop.y);
+              ctx.lineTo(midBot.x, midBot.y);
+              ctx.moveTo(midLeft.x, midLeft.y);
+              ctx.lineTo(midRight.x, midRight.y);
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+
+        // Primary grid lines for this patch
+        ctx.save();
+        ctx.strokeStyle = patch.palette.stroke;
+        ctx.globalAlpha = isPatchActive ? 0.95 : 0.65;
+        ctx.lineWidth = isPatchActive ? 1.6 : 1.15;
+
+        for (let r = 0; r <= n; r++) {
+          ctx.beginPath();
+          for (let c = 0; c <= n; c++) {
+            const p = toDisp(patch.nodes[r][c]);
+            if (c === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+          ctx.stroke();
+        }
+
+        for (let c = 0; c <= n; c++) {
+          ctx.beginPath();
+          for (let r = 0; r <= n; r++) {
+            const p = toDisp(patch.nodes[r][c]);
+            if (r === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // Patch Badge Tag above top-left corner
+        const tlScreen = toDisp(patch.nodes[0][0]);
+        if (tlScreen.x > -60 && tlScreen.y > -40 && tlScreen.x < vpW + 60 && tlScreen.y < vpH + 40) {
+          ctx.save();
+          const tag = idx === 0
+            ? `${patch.name} (0,0)`
+            : `${patch.name} (${patch.offsetCol >= 0 ? '+' : ''}${patch.offsetCol},${patch.offsetRow >= 0 ? '+' : ''}${patch.offsetRow})`;
+          ctx.font = '600 10px "JetBrains Mono", monospace';
+          const tw = ctx.measureText(tag).width + 10;
+          const bx = tlScreen.x - 4;
+          const by = tlScreen.y - 24;
+          ctx.fillStyle = 'rgba(10, 5, 8, 0.88)';
+          ctx.fillRect(bx, by, tw, 16);
+          ctx.strokeStyle = patch.palette.hex;
+          ctx.lineWidth = 1;
+          ctx.strokeRect(bx, by, tw, 16);
+          ctx.fillStyle = patch.palette.hex;
+          ctx.fillText(tag, bx + 5, by + 11.5);
+          ctx.restore();
+        }
+
+        // Draggable node handles for this patch
+        for (let r = 0; r <= n; r++) {
+          for (let c = 0; c <= n; c++) {
+            const node = patch.nodes[r][c];
+            const p = toDisp(node);
+            if (p.x < -24 || p.y < -24 || p.x > vpW + 24 || p.y > vpH + 24) continue;
+
+            const isCorner = (r === 0 || r === n) && (c === 0 || c === n);
+            const isActiveNode =
+              (state.draggingNode && state.draggingNode.patchIdx === idx && state.draggingNode.r === r && state.draggingNode.c === c) ||
+              (state.hoveredNode && state.hoveredNode.patchIdx === idx && state.hoveredNode.r === r && state.hoveredNode.c === c);
+
+            const baseRadius = isCorner ? (isActiveNode ? 8.5 : 6.2) : (isActiveNode ? 6.8 : 4.6);
+            const radius = baseRadius * zoomShrink;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+
+            if (scale >= 2.0) {
+              ctx.fillStyle = patch.palette.hex + '33';
+              ctx.fill();
+              ctx.lineWidth = 1.6;
+              ctx.strokeStyle = patch.palette.hex;
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.arc(p.x, p.y, 1.5, 0, Math.PI * 2);
+              ctx.fillStyle = patch.palette.cornerActive;
+              ctx.fill();
+            } else {
+              if (isCorner) {
+                ctx.fillStyle = isActiveNode ? patch.palette.cornerActive : patch.palette.corner;
+              } else if (node.pinned) {
+                ctx.fillStyle = patch.palette.hex;
+              } else {
+                ctx.fillStyle = isActiveNode ? patch.palette.cornerActive : 'rgba(15, 23, 42, 0.9)';
+              }
+              ctx.fill();
+
+              ctx.lineWidth = isCorner ? 2 : 1.5;
+              ctx.strokeStyle = isCorner ? '#0a0508' : patch.palette.hex;
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+        }
+      }
+
+      drawArmOverlay(ctx);
+      drawCropOverlay(ctx);
+
+      // Draw Magnifier Loupe when dragging or hovering a handle
+      let focusNode = state.draggingNode || state.hoveredNode;
+      const draggedArm = state.arms.find((a) => a.id === state.draggingArm);
+      if (draggedArm) focusNode = { point: draggedArm.end, color: armColor(draggedArm.id) };
+      else if (state.armDraft) focusNode = { point: state.armDraft.cur, color: '#ffffff' };
+      if (state.showLoupe && focusNode && state.pointerCanvasPos && !state.srcView.isPanning) {
+        drawMagnifierLoupe(ctx, focusNode, state.pointerCanvasPos, vpW, vpH);
+      }
+    }
+
+    /**
+     * Renders a circular magnifier loupe sampling full-resolution source pixels
+     * around the active grid intersection.
+     */
+    function drawMagnifierLoupe(ctx, nodeRef, pointerPos, vpW, vpH) {
+      const patch = nodeRef.point ? null : state.patches[nodeRef.patchIdx];
+      if (!nodeRef.point && !patch) return;
+      const node = nodeRef.point || patch.nodes[nodeRef.r][nodeRef.c];
+      const ringColor = nodeRef.point ? nodeRef.color : patch.palette.hex;
+      const loupeRadius = 64;
+      const zoom = Math.max(3.5, state.srcView.scale * 2.0);
+      const srcPatchRadius = loupeRadius / zoom;
+      ctx.save();
+      // Sit the loupe up and to the right of the pointer, flipping to stay inside the viewport.
+      let cx = pointerPos.x + loupeRadius + 24;
+      let cy = pointerPos.y - loupeRadius - 24;
+      if (cx + loupeRadius > vpW) cx = pointerPos.x - loupeRadius - 24;
+      if (cy - loupeRadius < 0) cy = pointerPos.y + loupeRadius + 24;
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, loupeRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#0a0508';
+      ctx.fill();
+      ctx.save();
+      ctx.clip();
+      ctx.imageSmoothingEnabled = false;
+      const left = cx - node.x * zoom;
+      const top = cy - node.y * zoom;
+      const x0 = Math.max(0, Math.floor(node.x - srcPatchRadius));
+      const y0 = Math.max(0, Math.floor(node.y - srcPatchRadius));
+      const x1 = Math.min(state.imgWidth, Math.ceil(node.x + srcPatchRadius));
+      const y1 = Math.min(state.imgHeight, Math.ceil(node.y + srcPatchRadius));
+      if (x1 > x0 && y1 > y0) {
+        ctx.drawImage(state.image, x0, y0, x1 - x0, y1 - y0, left + x0 * zoom, top + y0 * zoom, (x1 - x0) * zoom, (y1 - y0) * zoom);
+      }
+
+      // Neighbouring grid edges through this node
+      ctx.strokeStyle = ringColor;
+      ctx.lineWidth = 1;
+      ctx.globalAlpha = 0.8;
+      for (const [dr, dc] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        const other = patch?.nodes[nodeRef.r + dr]?.[nodeRef.c + dc];
+        if (!other) continue;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(left + other.x * zoom, top + other.y * zoom);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Centre crosshair (gap in the middle keeps the target pixel visible)
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+        ctx.moveTo(cx + dx * 4, cy + dy * 4);
+        ctx.lineTo(cx + dx * 14, cy + dy * 14);
+      }
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, loupeRadius, 0, Math.PI * 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = ringColor;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function findNearestNode(screenX, screenY, maxDistPx = 18) {
+      let best = null;
+      let bestDist = maxDistPx;
+
+      // Prioritize active patch slightly so overlapping handles are easy to grab
+      for (let idx = 0; idx < state.patches.length; idx++) {
+        const patch = state.patches[idx];
+        const n = patch.gridN;
+        const bias = idx === state.activePatchIdx ? -2 : 0;
+        for (let r = 0; r <= n; r++) {
+          for (let c = 0; c <= n; c++) {
+            const sp = srcImageToScreen(patch.nodes[r][c].x, patch.nodes[r][c].y);
+            const d = Math.hypot(screenX - sp.x, screenY - sp.y) + bias;
+            if (d < bestDist) {
+              bestDist = d;
+              best = { patchIdx: idx, r, c };
+            }
+          }
+        }
+      }
+      return best;
+    }
+
+    // =========================================================================
+    // Arms: straight, counted runs along a gridline that carry the grid across the photo.
+    // An arm starts at an anchor-patch point or at a square mark on another arm, runs N squares
+    // in one of 4 directions, and ends where you drop its handle. Its end is a known grid
+    // coordinate, so every arm end becomes a ground-truth point in the global perspective fit.
+    // =========================================================================
+
+    const ARM_DIRS = {
+      R: { dc: 1, dr: 0, label: '→' },
+      L: { dc: -1, dr: 0, label: '←' },
+      D: { dc: 0, dr: 1, label: '↓' },
+      U: { dc: 0, dr: -1, label: '↑' },
+    };
+    const ARM_COLORS = ['#38bdf8', '#34d399', '#f472b6', '#a78bfa', '#fb923c', '#facc15', '#2dd4bf', '#f87171'];
+    const ARM_WARN_COLOR = '#ff5d3a';
+
+    const armIndex = (id) => state.arms.findIndex((a) => a.id === id);
+    const armColor = (id) => ARM_COLORS[Math.max(0, armIndex(id)) % ARM_COLORS.length];
+
+    function descendantsOf(id) {
+      const ids = new Set([id]);
+      for (const arm of state.arms) {
+        if (arm.parent.type === 'arm' && ids.has(arm.parent.armId)) ids.add(arm.id);
+      }
+      return ids;
+    }
+
+    /** Grid coordinates (units of squares, relative to the anchor patch) for every arm start and end. */
+    function computeArmGrids() {
+      const grids = new Map();
+      const patch = state.patches[0];
+      for (const arm of state.arms) {
+        const par = arm.parent;
+        let G0;
+        if (par.type === 'node') {
+          G0 = { x: patch.offsetCol + par.c, y: patch.offsetRow + par.r };
+        } else {
+          const pg = grids.get(par.armId);
+          if (!pg) continue;
+          const pd = ARM_DIRS[pg.dir];
+          G0 = { x: pg.G0.x + pd.dc * par.k, y: pg.G0.y + pd.dr * par.k };
+        }
+        const d = ARM_DIRS[arm.dir];
+        grids.set(arm.id, { G0, GE: { x: G0.x + d.dc * arm.count, y: G0.y + d.dr * arm.count }, dir: arm.dir });
+      }
+      return grids;
+    }
+
+    /** Every known (grid point -> photo point) pair: the anchor patch plus each arm end. */
+    function getObservations(skipIds = null) {
+      const obs = [];
+      const patch = state.patches[0];
+      for (let r = 0; r <= patch.gridN; r++) {
+        for (let c = 0; c <= patch.gridN; c++) {
+          obs.push({ g: { x: patch.offsetCol + c, y: patch.offsetRow + r }, s: { x: patch.nodes[r][c].x, y: patch.nodes[r][c].y } });
+        }
+      }
+      const grids = computeArmGrids();
+      for (const arm of state.arms) {
+        if (skipIds && skipIds.has(arm.id)) continue;
+        const gr = grids.get(arm.id);
+        if (gr) obs.push({ g: gr.GE, s: { x: arm.end.x, y: arm.end.y } });
+      }
+      return obs;
+    }
+
+    function getGridExtents() {
+      let minC = Infinity, minR = Infinity, maxC = -Infinity, maxR = -Infinity;
+      for (const o of getObservations()) {
+        minC = Math.min(minC, o.g.x);
+        maxC = Math.max(maxC, o.g.x);
+        minR = Math.min(minR, o.g.y);
+        maxR = Math.max(maxR, o.g.y);
+      }
+      return { minC, minR, maxC, maxR };
+    }
+
+    /** Least-squares grid -> photo homography from all observations except `skipIds`. */
+    function fitGridHomography(skipIds = null) {
+      const obs = getObservations(skipIds);
+      return computeHomography(obs.map((o) => o.g), obs.map((o) => o.s));
+    }
+
+    /**
+     * Photo-space geometry for every arm: start, end, a position for each whole-square mark,
+     * and a leave-one-out check of the arm's count (does the rest of the grid agree with it?).
+     */
+    function computeArmLayout() {
+      const grids = computeArmGrids();
+      const layout = new Map();
+      const patch = state.patches[0];
+      for (const arm of state.arms) {
+        const gr = grids.get(arm.id);
+        if (!gr) continue;
+        const par = arm.parent;
+        let S;
+        if (par.type === 'node') {
+          const nd = patch.nodes[par.r][par.c];
+          S = { x: nd.x, y: nd.y };
+        } else {
+          const pl = layout.get(par.armId);
+          if (!pl) continue;
+          S = pl.ticks[par.k];
+        }
+        const E = arm.end;
+        const N = arm.count;
+        const d = ARM_DIRS[arm.dir];
+        const H = fitGridHomography(descendantsOf(arm.id));
+
+        // Perspective-correct spacing of the square marks, from the rest of the grid
+        let fractions = null;
+        let ghost = null;
+        let suggestN = null;
+        let alongErr = 0;
+        let perpErr = 0;
+        if (H) {
+          const pts = [];
+          for (let k = 0; k <= N; k++) pts.push(applyHomography(H, gr.G0.x + d.dc * k, gr.G0.y + d.dr * k));
+          if (pts.every(Boolean)) {
+            const total = Math.hypot(pts[N].x - pts[0].x, pts[N].y - pts[0].y);
+            if (total > 1e-6) fractions = pts.map((p) => Math.hypot(p.x - pts[0].x, p.y - pts[0].y) / total);
+            ghost = pts[N];
+          }
+          const Hinv = invert3x3(H);
+          const gE = Hinv && applyHomography(Hinv, E.x, E.y);
+          if (gE) {
+            const t = (gE.x - gr.G0.x) * d.dc + (gE.y - gr.G0.y) * d.dr;
+            const perp = Math.abs((gE.x - gr.G0.x) * d.dr) + Math.abs((gE.y - gr.G0.y) * d.dc);
+            suggestN = Math.max(1, Math.round(t));
+            alongErr = Math.abs(t - N);
+            perpErr = perp;
+          }
+        }
+        const ticks = [];
+        for (let k = 0; k <= N; k++) {
+          const f = fractions ? fractions[k] : k / N;
+          ticks.push({ x: S.x + (E.x - S.x) * f, y: S.y + (E.y - S.y) * f });
+        }
+        layout.set(arm.id, {
+          S, E, ticks, ghost, suggestN,
+          G0: gr.G0, GE: gr.GE,
+          suspect: alongErr > 0.4 || perpErr > 0.6,
+          alongErr, perpErr,
+        });
+      }
+      return layout;
+    }
+
+    function armStartPoint(spec, layout) {
+      if (spec.type === 'node') {
+        const nd = state.patches[0].nodes[spec.r][spec.c];
+        return { x: nd.x, y: nd.y };
+      }
+      return layout.get(spec.armId)?.ticks[spec.k] || null;
+    }
+
+    function armStartGrid(spec) {
+      const patch = state.patches[0];
+      if (spec.type === 'node') return { x: patch.offsetCol + spec.c, y: patch.offsetRow + spec.r };
+      const pg = computeArmGrids().get(spec.armId);
+      if (!pg) return null;
+      const d = ARM_DIRS[pg.dir];
+      return { x: pg.G0.x + d.dc * spec.k, y: pg.G0.y + d.dr * spec.k };
+    }
+
+    /** From where an arm starts and where it is dropped, work out its direction and square count. */
+    function estimateArm(startSpec, endImg) {
+      const G0 = armStartGrid(startSpec);
+      const H = fitGridHomography(null);
+      const Hinv = H && invert3x3(H);
+      const g = Hinv && applyHomography(Hinv, endImg.x, endImg.y);
+      if (!G0 || !g) return null;
+      const dx = g.x - G0.x;
+      const dy = g.y - G0.y;
+      const horizontal = Math.abs(dx) >= Math.abs(dy);
+      const dir = horizontal ? (dx >= 0 ? 'R' : 'L') : (dy >= 0 ? 'D' : 'U');
+      const N = Math.round(Math.abs(horizontal ? dx : dy));
+      return N >= 1 ? { dir, N } : null;
+    }
+
+    /** Nearest place a new arm can start: any anchor-patch point or whole-square mark on an arm. */
+    function findArmStart(screenX, screenY, maxDistPx = 14) {
+      let best = null;
+      let bestDist = maxDistPx;
+      const patch = state.patches[0];
+      for (let r = 0; r <= patch.gridN; r++) {
+        for (let c = 0; c <= patch.gridN; c++) {
+          const sp = srcImageToScreen(patch.nodes[r][c].x, patch.nodes[r][c].y);
+          const d = Math.hypot(screenX - sp.x, screenY - sp.y);
+          if (d < bestDist) { bestDist = d; best = { type: 'node', r, c }; }
+        }
+      }
+      for (const [armId, L] of computeArmLayout()) {
+        for (let k = 1; k < L.ticks.length; k++) {
+          const sp = srcImageToScreen(L.ticks[k].x, L.ticks[k].y);
+          const d = Math.hypot(screenX - sp.x, screenY - sp.y);
+          if (d < bestDist) { bestDist = d; best = { type: 'arm', armId, k }; }
+        }
+      }
+      return best;
+    }
+
+    function findArmEnd(screenX, screenY, maxDistPx = 12) {
+      let best = null;
+      let bestDist = maxDistPx;
+      for (const arm of state.arms) {
+        const sp = srcImageToScreen(arm.end.x, arm.end.y);
+        const d = Math.hypot(screenX - sp.x, screenY - sp.y);
+        if (d < bestDist) { bestDist = d; best = arm.id; }
+      }
+      return best;
+    }
+
+    function findArmChip(screenX, screenY) {
+      for (const chip of state.armChips) {
+        if (Math.hypot(screenX - chip.x, screenY - chip.y) <= 12) return chip.armId;
+      }
+      return null;
+    }
+
+    function selectArm(id) {
+      state.selectedArmId = id;
+      refreshArmUI();
+      scheduleRender();
+    }
+
+    function setArmCount(arm, value) {
+      if (!arm || !Number.isFinite(value)) return;
+      arm.count = Math.max(1, Math.min(500, Math.round(value)));
+      state.warpDirty = true;
+      refreshArmUI();
+      scheduleRender();
+    }
+
+    function deleteArm(id) {
+      const doomed = descendantsOf(id);
+      state.arms = state.arms.filter((a) => !doomed.has(a.id));
+      if (state.selectedArmId !== null && doomed.has(state.selectedArmId)) state.selectedArmId = null;
+      state.warpDirty = true;
+      refreshArmUI();
+      scheduleRender();
+      if (doomed.size > 1) showStatus(`Deleted the arm and the ${doomed.size - 1} arm(s) branching from it.`);
+    }
+
+    function setArmMode(on) {
+      state.armMode = on;
+      if (!on) { state.armDraft = null; state.hoverStart = null; }
+      if (on) setPlacingCrop(false);
+      els.armModeBtn.textContent = on ? 'Drawing… (Esc to stop)' : '✎ Draw Arm';
+      els.armModeBtn.classList.toggle('is-active', on);
+      els.sourceCanvas.style.cursor = on ? 'crosshair' : 'move';
+      scheduleRender();
+    }
+
+    function finishArmDraft(pos) {
+      const draft = state.armDraft;
+      state.armDraft = null;
+      if (!draft) return;
+      const layout = computeArmLayout();
+      const S = armStartPoint(draft.start, layout);
+      const est = estimateArm(draft.start, draft.cur);
+      if (!S || !est) { scheduleRender(); return; }
+      const a = srcImageToScreen(S.x, S.y);
+      const b = srcImageToScreen(draft.cur.x, draft.cur.y);
+      if (Math.hypot(a.x - b.x, a.y - b.y) < 10) { scheduleRender(); return; }
+      const arm = {
+        id: state.nextArmId++,
+        parent: draft.start,
+        dir: est.dir,
+        count: est.N,
+        end: { x: draft.cur.x, y: draft.cur.y },
+      };
+      state.arms.push(arm);
+      state.selectedArmId = arm.id;
+      state.warpDirty = true;
+      refreshArmUI();
+      showStatus(`Arm ${state.arms.length}: estimated ${est.N} square${est.N === 1 ? '' : 's'} ${ARM_DIRS[est.dir].label}. If the count is off, fix it with +/− (an orange arm means the rest of the grid disagrees).`);
+      scheduleRender();
+    }
+
+    function drawArmOverlay(ctx) {
+      state.armChips = [];
+      const layout = computeArmLayout();
+
+      state.arms.forEach((arm, i) => {
+        const L = layout.get(arm.id);
+        if (!L) return;
+        const color = L.suspect ? ARM_WARN_COLOR : ARM_COLORS[i % ARM_COLORS.length];
+        const selected = arm.id === state.selectedArmId;
+        const S = srcImageToScreen(L.S.x, L.S.y);
+        const E = srcImageToScreen(L.E.x, L.E.y);
+        const len = Math.hypot(E.x - S.x, E.y - S.y) || 1;
+        const nx = -(E.y - S.y) / len;
+        const ny = (E.x - S.x) / len;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+        const stroke = (width, style, draw) => {
+          ctx.lineWidth = width;
+          ctx.strokeStyle = style;
+          ctx.beginPath();
+          draw();
+          ctx.stroke();
+        };
+        const line = () => { ctx.moveTo(S.x, S.y); ctx.lineTo(E.x, E.y); };
+        stroke(selected ? 6.5 : 4.5, 'rgba(10, 5, 8, 0.85)', line);
+        stroke(selected ? 3 : 2, color, line);
+
+        // Square marks
+        if (len / arm.count >= 4) {
+          const bars = () => {
+            L.ticks.forEach((t, k) => {
+              const p = srcImageToScreen(t.x, t.y);
+              const h = k === 0 || k === arm.count ? 0 : (k % 5 === 0 ? 9 : 5.5);
+              ctx.moveTo(p.x - nx * h, p.y - ny * h);
+              ctx.lineTo(p.x + nx * h, p.y + ny * h);
+            });
+          };
+          stroke(4, 'rgba(10, 5, 8, 0.85)', bars);
+          stroke(1.8, color, bars);
+        }
+
+        // Where the rest of the grid says this arm should end
+        if (L.ghost) {
+          const gp = srcImageToScreen(L.ghost.x, L.ghost.y);
+          if (Math.hypot(gp.x - E.x, gp.y - E.y) > 7) {
+            ctx.setLineDash([4, 4]);
+            stroke(1.5, 'rgba(255, 255, 255, 0.85)', () => { ctx.moveTo(gp.x, gp.y); ctx.arc(gp.x, gp.y, 9, 0, Math.PI * 2); });
+            ctx.setLineDash([]);
+          }
+        }
+
+        // End handle
+        ctx.beginPath();
+        ctx.arc(E.x, E.y, selected ? 8 : 6.5, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#0a0508';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(E.x, E.y, 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#0a0508';
+        ctx.fill();
+
+        // Count chip (click: +1, Shift-click: -1)
+        const mx = (S.x + E.x) / 2;
+        const my = (S.y + E.y) / 2;
+        ctx.beginPath();
+        ctx.arc(mx, my, 11, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(10, 5, 8, 0.92)';
+        ctx.fill();
+        ctx.lineWidth = selected ? 2.5 : 1.8;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(arm.count), mx, my + 0.5);
+        ctx.restore();
+        state.armChips.push({ armId: arm.id, x: mx, y: my });
+      });
+
+      // Start-point highlight and the arm being drawn
+      const hover = state.armDraft ? state.armDraft.start : state.hoverStart;
+      const hp = hover && armStartPoint(hover, layout);
+      if (hp) {
+        const sp = srcImageToScreen(hp.x, hp.y);
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 11, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (state.armDraft && hp) {
+        const D = state.armDraft;
+        const a = srcImageToScreen(hp.x, hp.y);
+        const b = srcImageToScreen(D.cur.x, D.cur.y);
+        const est = estimateArm(D.start, D.cur);
+        ctx.save();
+        ctx.setLineDash([8, 5]);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const label = est ? `${ARM_DIRS[est.dir].label} ${est.N}` : '—';
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        const w = ctx.measureText(label).width + 12;
+        ctx.fillStyle = 'rgba(10, 5, 8, 0.92)';
+        ctx.fillRect(b.x + 12, b.y - 24, w, 20);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(b.x + 12, b.y - 24, w, 20);
+        ctx.fillStyle = '#ffffff';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, b.x + 18, b.y - 13.5);
+        ctx.restore();
+      }
+    }
+
+    function refreshArmUI() {
+      const layout = computeArmLayout();
+      const count = state.arms.length;
+      els.nodeCountBadge.textContent = `${getObservations().length} pts • ${count} arm${count === 1 ? '' : 's'}`;
+      els.armListGroup.innerHTML = '';
+      state.arms.forEach((arm, i) => {
+        const L = layout.get(arm.id);
+        const sel = arm.id === state.selectedArmId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `btn btn--small arm-chip${sel ? ' is-active' : ''}`;
+        btn.style.borderLeft = `4px solid ${L && L.suspect ? ARM_WARN_COLOR : ARM_COLORS[i % ARM_COLORS.length]}`;
+        btn.textContent = `${i + 1} ${ARM_DIRS[arm.dir].label} ${arm.count}${L && L.suspect ? ' ⚠' : ''}`;
+        btn.addEventListener('click', () => selectArm(arm.id));
+        els.armListGroup.appendChild(btn);
+      });
+      els.armEmptyHint.classList.toggle('hidden', count > 0);
+
+      const sel = state.arms.find((a) => a.id === state.selectedArmId);
+      els.armEditor.classList.toggle('hidden', !sel);
+      if (!sel) return;
+      const L = layout.get(sel.id);
+      const par = sel.parent;
+      const from = par.type === 'node' ? `anchor point (col ${par.c}, row ${par.r})` : `arm ${armIndex(par.armId) + 1}, square ${par.k}`;
+      els.armDesc.textContent = `Arm ${armIndex(sel.id) + 1} ${ARM_DIRS[sel.dir].label} from ${from}`;
+      els.armCountInput.value = sel.count;
+      const off = L && L.suggestN !== null && L.suggestN !== sel.count && L.suspect;
+      els.armSuggest.classList.toggle('hidden', !off);
+      if (off) {
+        els.armSuggestText.textContent = `The rest of the grid places this end ${L.suggestN} squares out (you have ${sel.count}).`;
+        els.armSuggestBtn.textContent = `Use ${L.suggestN}`;
+      } else if (L && L.suspect) {
+        els.armSuggest.classList.remove('hidden');
+        els.armSuggestText.textContent = 'The end sits off the straight gridline the rest of the grid predicts. Nudge its handle.';
+        els.armSuggestBtn.classList.add('hidden');
+      }
+      if (off) els.armSuggestBtn.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // Crop Anchor Points
+    // =========================================================================
+
+    function updateCropUI() {
+      const n = state.cropPoints.length;
+      els.cropCountBadge.textContent = `${n} point${n === 1 ? '' : 's'}`;
+      els.cropClearBtn.disabled = n === 0;
+    }
+
+    function setPlacingCrop(on) {
+      state.placingCrop = on;
+      if (on && state.armMode) setArmMode(false);
+      els.cropPlaceBtn.textContent = on ? 'Placing… (Esc to stop)' : '+ Place Points';
+      els.cropPlaceBtn.classList.toggle('is-active', on);
+      els.sourceCanvas.style.cursor = on ? 'crosshair' : 'move';
+    }
+
+    function cropPointsChanged() {
+      updateCropUI();
+      state.warpDirty = true;
+      scheduleRender();
+    }
+
+    function addCropPoint(imgX, imgY) {
+      state.cropPoints.push({
+        x: Math.max(0, Math.min(state.imgWidth, imgX)),
+        y: Math.max(0, Math.min(state.imgHeight, imgY)),
+      });
+      if (state.exportMode !== 'crop') setExportMode('crop');
+      cropPointsChanged();
+    }
+
+    function findCropPoint(screenX, screenY, maxDistPx) {
+      let best = null;
+      let bestDist = maxDistPx;
+      state.cropPoints.forEach((pt, i) => {
+        const sp = srcImageToScreen(pt.x, pt.y);
+        const d = Math.hypot(screenX - sp.x, screenY - sp.y);
+        if (d < bestDist) { bestDist = d; best = i; }
+      });
+      return best;
+    }
+
+    function drawCropOverlay(ctx) {
+      if (state.exportMode === 'crop' && state.patches.length) {
+        const plan = planOutput(false, 1e6);
+        if (plan) {
+          const corners = [
+            [plan.minX, plan.minY],
+            [plan.minX + plan.fullW, plan.minY],
+            [plan.minX + plan.fullW, plan.minY + plan.fullH],
+            [plan.minX, plan.minY + plan.fullH],
+          ].map(([x, y]) => applyHomography(plan.H, x, y));
+          if (corners.every(Boolean)) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.9)';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([8, 5]);
+            ctx.beginPath();
+            corners.forEach((c, i) => {
+              const sp = srcImageToScreen(c.x, c.y);
+              if (i === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+            });
+            ctx.closePath();
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+
+      state.cropPoints.forEach((pt, i) => {
+        const sp = srcImageToScreen(pt.x, pt.y);
+        const hot = state.draggingCrop === i;
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = hot ? '#ffffff' : '#22d3ee';
+        ctx.fillStyle = 'rgba(10, 5, 8, 0.7)';
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y - 8);
+        ctx.lineTo(sp.x + 8, sp.y);
+        ctx.lineTo(sp.x, sp.y + 8);
+        ctx.lineTo(sp.x - 8, sp.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    function onSourcePointerDown(e) {
+      if (!state.image) return;
+      const pos = getElementCanvasCoords(e, els.sourceCanvas);
+      state.pointerCanvasPos = pos;
+
+      if (state.isSpaceDown || e.button === 1 || e.button === 2) {
+        state.srcView.isPanning = true;
+        state.srcView.panStartX = pos.x;
+        state.srcView.panStartY = pos.y;
+        state.srcView.panOrigOffsetX = state.srcView.offsetX;
+        state.srcView.panOrigOffsetY = state.srcView.offsetY;
+        els.sourceCanvas.style.cursor = 'grabbing';
+        els.sourceCanvas.setPointerCapture?.(e.pointerId);
+        scheduleRender();
+        return;
+      }
+
+      if (e.button !== 0) return;
+
+      if (state.placingCrop) {
+        const imgPt = srcScreenToImage(pos.x, pos.y);
+        addCropPoint(imgPt.x, imgPt.y);
+        return;
+      }
+      const cropHit = findCropPoint(pos.x, pos.y, 16);
+      if (cropHit !== null) {
+        if (e.shiftKey) {
+          state.cropPoints.splice(cropHit, 1);
+          cropPointsChanged();
+        } else {
+          state.draggingCrop = cropHit;
+          els.sourceCanvas.style.cursor = 'grabbing';
+          els.sourceCanvas.setPointerCapture?.(e.pointerId);
+          scheduleRender();
+        }
+        return;
+      }
+
+      const chipArm = findArmChip(pos.x, pos.y);
+      if (chipArm !== null) {
+        const arm = state.arms.find((a) => a.id === chipArm);
+        state.selectedArmId = chipArm;
+        setArmCount(arm, arm.count + (e.shiftKey ? -1 : 1));
+        return;
+      }
+      if (state.armMode || e.altKey) {
+        const start = findArmStart(pos.x, pos.y, 14);
+        if (start) {
+          state.armDraft = { start, cur: srcScreenToImage(pos.x, pos.y) };
+          els.sourceCanvas.setPointerCapture?.(e.pointerId);
+          scheduleRender();
+          return;
+        }
+      }
+      const armHit = findArmEnd(pos.x, pos.y, 12);
+      if (armHit !== null) {
+        state.draggingArm = armHit;
+        selectArm(armHit);
+        els.sourceCanvas.style.cursor = 'grabbing';
+        els.sourceCanvas.setPointerCapture?.(e.pointerId);
+        return;
+      }
+
+      const hitRadius = state.srcView.scale > 2.5 ? 14 : 18;
+      const hit = findNearestNode(pos.x, pos.y, hitRadius);
+      if (hit) {
+        state.draggingNode = hit;
+        state.hoveredNode = hit;
+        els.sourceCanvas.style.cursor = 'grabbing';
+        els.sourceCanvas.setPointerCapture?.(e.pointerId);
+        scheduleRender();
+      } else {
+        state.srcView.isPanning = true;
+        state.srcView.panStartX = pos.x;
+        state.srcView.panStartY = pos.y;
+        state.srcView.panOrigOffsetX = state.srcView.offsetX;
+        state.srcView.panOrigOffsetY = state.srcView.offsetY;
+        els.sourceCanvas.style.cursor = 'grabbing';
+        els.sourceCanvas.setPointerCapture?.(e.pointerId);
+      }
+    }
+
+    function onSourcePointerMove(e) {
+      if (!state.image) return;
+      const pos = getElementCanvasCoords(e, els.sourceCanvas);
+      state.pointerCanvasPos = pos;
+
+      if (state.srcView.isPanning) {
+        state.srcView.offsetX = state.srcView.panOrigOffsetX + (pos.x - state.srcView.panStartX);
+        state.srcView.offsetY = state.srcView.panOrigOffsetY + (pos.y - state.srcView.panStartY);
+        state.srcView.isFit = false;
+        updateZoomLabels();
+        scheduleRender();
+        return;
+      }
+
+      if (state.armDraft || state.draggingArm !== null) {
+        const imgPt = srcScreenToImage(pos.x, pos.y);
+        const clamped = { x: Math.max(0, Math.min(state.imgWidth, imgPt.x)), y: Math.max(0, Math.min(state.imgHeight, imgPt.y)) };
+        if (state.armDraft) {
+          state.armDraft.cur = clamped;
+        } else {
+          const arm = state.arms.find((a) => a.id === state.draggingArm);
+          if (arm) arm.end = clamped;
+          state.warpDirty = true;
+        }
+        scheduleRender();
+        return;
+      }
+
+      if (state.draggingCrop !== null) {
+        const pt = state.cropPoints[state.draggingCrop];
+        const imgPt = srcScreenToImage(pos.x, pos.y);
+        pt.x = Math.max(0, Math.min(state.imgWidth, imgPt.x));
+        pt.y = Math.max(0, Math.min(state.imgHeight, imgPt.y));
+        state.warpDirty = true;
+        scheduleRender();
+        return;
+      }
+
+      if (state.draggingNode) {
+        const { patchIdx, r, c } = state.draggingNode;
+        const patch = state.patches[patchIdx];
+        if (!patch) return;
+
+        const imgPt = srcScreenToImage(pos.x, pos.y);
+        const imgX = Math.max(0, Math.min(state.imgWidth, imgPt.x));
+        const imgY = Math.max(0, Math.min(state.imgHeight, imgPt.y));
+
+        const node = patch.nodes[r][c];
+        node.x = imgX;
+        node.y = imgY;
+        node.pinned = true;
+
+        const n = patch.gridN;
+        const isCorner = (r === 0 || r === n) && (c === 0 || c === n);
+        if (isCorner) {
+          interpolatePatchFromCorners(
+            patch,
+            patch.nodes[0][0],
+            patch.nodes[0][n],
+            patch.nodes[n][n],
+            patch.nodes[n][0],
+            false
+          );
+        }
+
+        state.warpDirty = true;
+        scheduleRender();
+      } else {
+        const hitRadius = state.srcView.scale > 2.5 ? 14 : 18;
+        const hit = findNearestNode(pos.x, pos.y, hitRadius);
+        const changed =
+          (hit?.patchIdx !== state.hoveredNode?.patchIdx) ||
+          (hit?.r !== state.hoveredNode?.r) ||
+          (hit?.c !== state.hoveredNode?.c);
+        state.hoveredNode = hit;
+        if (state.isSpaceDown) {
+          els.sourceCanvas.style.cursor = 'grab';
+        } else {
+          els.sourceCanvas.style.cursor = hit ? 'grab' : 'move';
+        }
+        if (state.placingCrop) els.sourceCanvas.style.cursor = 'crosshair';
+        if (state.armMode) {
+          state.hoverStart = findArmStart(pos.x, pos.y, 14);
+          els.sourceCanvas.style.cursor = 'crosshair';
+          scheduleRender();
+        }
+        if (changed || (hit && state.showLoupe)) {
+          scheduleRender();
+        }
+      }
+    }
+
+    function onSourcePointerUp(e) {
+      if (state.draggingCrop !== null) {
+        state.draggingCrop = null;
+        state.warpDirty = true;
+      }
+      if (state.armDraft) finishArmDraft();
+      if (state.draggingArm !== null) {
+        state.draggingArm = null;
+        state.warpDirty = true;
+        refreshArmUI();
+      }
+      const dragged = state.draggingNode;
+      state.draggingNode = null;
+      state.srcView.isPanning = false;
+      if (e.pointerType === 'touch') state.hoveredNode = null;
+      els.sourceCanvas.style.cursor = (state.placingCrop || state.armMode) ? 'crosshair' : state.isSpaceDown ? 'grab' : 'move';
+      if (dragged) {
+        state.warpDirty = true; // re-render the preview at full preview quality
+        refreshArmUI();
+      }
+      scheduleRender();
+    }
+
+    // =========================================================================
+    // Image Loading + Built-in Sample
+    // =========================================================================
+
+    function setSourceImage(image, width, height, name) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      let pixels;
+      try {
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(image, 0, 0);
+        pixels = ctx.getImageData(0, 0, width, height);
+      } catch (err) {
+        showStatus(`Could not read the pixels of ${name}: the image may be too large for this browser.`);
+        return;
+      }
+      state.image = image;
+      state.imgWidth = width;
+      state.imgHeight = height;
+      state.pixels = pixels;
+      state.fileBaseName = name.replace(/\.[^.]+$/, '') || 'battlemap';
+      state.preview = null;
+      state.draggingNode = null;
+      state.hoveredNode = null;
+      state.cropPoints = [];
+      setPlacingCrop(false);
+      els.emptyState.classList.add('hidden');
+      initDefaultGrid();
+      state.warpDirty = true;
+      fitSourceView();
+      fitPreviewView();
+    }
+
+    function loadImageFile(file) {
+      if (!file) return;
+      if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+        showStatus('Unsupported file type. Please use a PNG, JPG or WEBP image.');
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        showStatus(`Loaded ${file.name}. Drag the 4 corners of Patch #1 onto grid intersections.`);
+        setSourceImage(img, img.naturalWidth, img.naturalHeight, file.name);
+        URL.revokeObjectURL(url);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        showStatus(`Could not decode ${file.name}.`);
+      };
+      img.src = url;
+    }
+
+    /** Draws a flat dungeon map, then "photographs" it at an angle on a dark table. */
+    function loadSampleMap() {
+      const cols = 16, rows = 12, t = 90;
+      const flat = document.createElement('canvas');
+      flat.width = cols * t;
+      flat.height = rows * t;
+      const f = flat.getContext('2d', { willReadFrequently: true });
+      let seed = 7;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+      f.fillStyle = '#4a4136';
+      f.fillRect(0, 0, flat.width, flat.height);
+      const rooms = [[1, 1, 5, 4], [8, 1, 7, 5], [2, 7, 6, 4], [10, 8, 5, 3], [6, 2, 2, 2], [4, 5, 2, 2], [8, 9, 2, 1], [12, 6, 1, 2]];
+      f.fillStyle = '#b5a68a';
+      for (const [x, y, w, h] of rooms) f.fillRect(x * t, y * t, w * t, h * t);
+      for (let i = 0; i < 5000; i++) {
+        f.fillStyle = rand() > 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,240,210,0.10)';
+        f.beginPath();
+        f.arc(rand() * flat.width, rand() * flat.height, 1 + rand() * 6, 0, Math.PI * 2);
+        f.fill();
+      }
+      f.strokeStyle = '#1f1a14';
+      f.lineWidth = 3;
+      for (let x = 0; x <= cols; x++) { f.beginPath(); f.moveTo(x * t, 0); f.lineTo(x * t, flat.height); f.stroke(); }
+      for (let y = 0; y <= rows; y++) { f.beginPath(); f.moveTo(0, y * t); f.lineTo(flat.width, y * t); f.stroke(); }
+      f.font = '600 40px serif';
+      f.textAlign = 'center';
+      f.fillStyle = '#7f1d1d';
+      for (const [label, x, y] of [['A1', 3.5, 3], ['B2', 11.5, 3], ['C3', 4.5, 9], ['D4', 12.5, 9.5]]) {
+        f.fillText(label, x * t, y * t);
+      }
+
+      const W = 1800, H = 1350;
+      const quad = [{ x: 260, y: 150 }, { x: 1610, y: 230 }, { x: 1740, y: 1230 }, { x: 80, y: 1150 }];
+      const flatCorners = [{ x: 0, y: 0 }, { x: flat.width, y: 0 }, { x: flat.width, y: flat.height }, { x: 0, y: flat.height }];
+      const photoToFlat = computeHomography(quad, flatCorners);
+      const photo = document.createElement('canvas');
+      photo.width = W;
+      photo.height = H;
+      const p = photo.getContext('2d');
+      const out = p.createImageData(W, H);
+      const sample = makeSampler(f.getImageData(0, 0, flat.width, flat.height), false);
+      const acc = new Float64Array(4);
+      for (let y = 0, k = 0; y < H; y++) {
+        for (let x = 0; x < W; x++, k += 4) {
+          const q = applyHomography(photoToFlat, x + 0.5, y + 0.5);
+          acc.fill(0);
+          if (q) sample(q.x, q.y, acc);
+          const hit = acc[3] > 0;
+          out.data[k] = hit ? acc[0] : 28;
+          out.data[k + 1] = hit ? acc[1] : 22;
+          out.data[k + 2] = hit ? acc[2] : 20;
+          out.data[k + 3] = 255;
+        }
+      }
+      p.putImageData(out, 0, 0);
+      showStatus('Sample loaded. Drag the 4 corners of Patch #1 onto a 3×3 block of grid intersections.');
+      setSourceImage(photo, W, H, 'sample-dungeon');
+    }
+
+    // =========================================================================
+    // Export
+    // =========================================================================
+
+    async function exportPng(withGrid) {
+      if (state.exporting || !state.image) return;
+      state.exporting = true;
+      els.exportCleanBtn.disabled = true;
+      els.exportVerifyBtn.disabled = true;
+      try {
+        const result = await renderExportCanvas((f) => showStatus(`Rendering export… ${Math.round(f * 100)}%`));
+        if (!result) throw new Error('the grid is degenerate or the canvas is too large');
+        const { canvas, plan } = result;
+        if (withGrid) {
+          const step = plan.effectiveTilePx;
+          drawVerificationGrid(canvas.getContext('2d'), 0, 0, canvas.width, canvas.height, step,
+            -plan.minX * plan.totalScale, -plan.minY * plan.totalScale, Math.max(1, step / 64));
+        }
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('the browser could not encode the PNG');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `${state.fileBaseName}_${withGrid ? 'verify' : 'rectified'}_${formatGridDims(plan).replace(' × ', 'x')}sq_${plan.effectiveTilePx}px.png`;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+        const capped = plan.totalScale < 1 ? ` Scaled down from ${plan.tilePx} px per square to fit canvas limits.` : '';
+        showStatus(`Exported ${canvas.width} × ${canvas.height} px = ${formatGridDims(plan)} grid squares at ${plan.effectiveTilePx} px per square. In your VTT, stretch the image to cover ${formatGridDims(plan)} squares.${capped}`);
+      } catch (err) {
+        showStatus(`Export failed: ${err.message}.`);
+      } finally {
+        state.exporting = false;
+        els.exportCleanBtn.disabled = false;
+        els.exportVerifyBtn.disabled = false;
+      }
+    }
+
+    function setGridDivisions(n) {
+      state.gridN = n;
+      toggleButtonGroup('.grid-size-btn', (btn) => Number(btn.dataset.grid) === n);
+      if (state.image && state.patches[state.activePatchIdx]) {
+        const activePatch = state.patches[state.activePatchIdx];
+        const oldN = activePatch.gridN;
+        if (n !== oldN && state.arms.length) {
+          state.arms = [];
+          state.selectedArmId = null;
+          showStatus('Anchor patch size changed, so the arms (which attach to its points) were cleared.');
+        }
+        const tl = { ...activePatch.nodes[0][0] };
+        const tr = { ...activePatch.nodes[0][oldN] };
+        const br = { ...activePatch.nodes[oldN][oldN] };
+        const bl = { ...activePatch.nodes[oldN][0] };
+
+        const newPatch = createPatchObject(
+          state.activePatchIdx,
+          n,
+          tl,
+          tr,
+          br,
+          bl,
+          activePatch.offsetCol,
+          activePatch.offsetRow
+        );
+        state.patches[state.activePatchIdx] = newPatch;
+        refreshArmUI();
+        state.warpDirty = true;
+        scheduleRender();
+      }
+    }
+
+    function toggleButtonGroup(selector, isActive) {
+      document.querySelectorAll(selector).forEach((btn) => {
+        btn.classList.toggle('is-active', isActive(btn));
+      });
+    }
+
+    function setExportMode(mode) {
+      state.exportMode = mode;
+      toggleButtonGroup('.export-mode-btn', (btn) => btn.dataset.exportMode === mode);
+      state.prevView.isFit = true;
+      state.warpDirty = true;
+      updateZoomLabels();
+      scheduleRender();
+    }
+
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      toggleButtonGroup('.view-mode-btn', (btn) => btn.dataset.view === mode);
+      els.sourcePane.classList.toggle('hidden', mode === 'preview');
+      els.previewPane.classList.toggle('hidden', mode === 'source');
+      els.workspacePanes.classList.toggle('split', mode === 'split');
+      if (state.srcView.isFit) fitSourceView();
+      if (state.prevView.isFit) fitPreviewView();
+      scheduleRender();
+    }
+
+    function bindEvents() {
+      // Grid division buttons
+      document.querySelectorAll('.grid-size-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setGridDivisions(Number(btn.dataset.grid)));
+      });
+
+      // View mode buttons
+      document.querySelectorAll('.view-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setViewMode(btn.dataset.view));
+      });
+      document.querySelectorAll('.export-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => setExportMode(btn.dataset.exportMode));
+      });
+
+      // Loading
+      els.fileInput.addEventListener('change', (e) => {
+        loadImageFile(e.target.files[0]);
+        e.target.value = '';
+      });
+      els.emptyUploadBtn.addEventListener('click', () => els.fileInput.click());
+      els.sampleBtn.addEventListener('click', loadSampleMap);
+      els.emptySampleBtn.addEventListener('click', loadSampleMap);
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        loadImageFile(e.dataTransfer?.files?.[0]);
+      });
+      els.dismissStatusBtn.addEventListener('click', hideStatus);
+
+      // Toggles & actions
+      els.subgridToggle.addEventListener('change', (e) => { state.showSubgrid = e.target.checked; scheduleRender(); });
+      els.loupeToggle.addEventListener('change', (e) => { state.showLoupe = e.target.checked; scheduleRender(); });
+      els.previewGridOverlayToggle.addEventListener('change', (e) => { state.showPreviewGrid = e.target.checked; scheduleRender(); });
+      els.interpolateBtn.addEventListener('click', autoInterpolateInterior);
+      els.armModeBtn.addEventListener('click', () => {
+        if (!state.image) return;
+        setArmMode(!state.armMode);
+      });
+      const selectedArm = () => state.arms.find((a) => a.id === state.selectedArmId);
+      els.armCountDec.addEventListener('click', () => { const a = selectedArm(); if (a) setArmCount(a, a.count - 1); });
+      els.armCountInc.addEventListener('click', () => { const a = selectedArm(); if (a) setArmCount(a, a.count + 1); });
+      els.armCountInput.addEventListener('change', (e) => { const a = selectedArm(); if (a) setArmCount(a, Number(e.target.value)); });
+      els.armDeleteBtn.addEventListener('click', () => { const a = selectedArm(); if (a) deleteArm(a.id); });
+      els.armSuggestBtn.addEventListener('click', () => {
+        const a = selectedArm();
+        const L = a && computeArmLayout().get(a.id);
+        if (L && L.suggestN) setArmCount(a, L.suggestN);
+      });
+      els.cropPlaceBtn.addEventListener('click', () => {
+        if (!state.image) return;
+        setPlacingCrop(!state.placingCrop);
+      });
+      els.cropClearBtn.addEventListener('click', () => {
+        state.cropPoints = [];
+        setPlacingCrop(false);
+        cropPointsChanged();
+      });
+      els.resetCornersBtn.addEventListener('click', snapResetCorners);
+      els.exportCleanBtn.addEventListener('click', () => exportPng(false));
+      els.exportVerifyBtn.addEventListener('click', () => exportPng(true));
+
+      // Zoom buttons
+      els.srcZoomInBtn.addEventListener('click', () => zoomAtCenter(state.srcView, els.sourceCanvasWrap, 1.25));
+      els.srcZoomOutBtn.addEventListener('click', () => zoomAtCenter(state.srcView, els.sourceCanvasWrap, 0.8));
+      els.srcZoomFitBtn.addEventListener('click', fitSourceView);
+      els.srcZoom100Btn.addEventListener('click', () => zoomAtCenter(state.srcView, els.sourceCanvasWrap, 1 / state.srcView.scale));
+      els.prevZoomInBtn.addEventListener('click', () => zoomAtCenter(state.prevView, els.previewCanvasWrap, 1.25));
+      els.prevZoomOutBtn.addEventListener('click', () => zoomAtCenter(state.prevView, els.previewCanvasWrap, 0.8));
+      els.prevZoomFitBtn.addEventListener('click', fitPreviewView);
+
+      // Source canvas pointer handling
+      els.sourceCanvas.addEventListener('pointerdown', onSourcePointerDown);
+      els.sourceCanvas.addEventListener('pointermove', onSourcePointerMove);
+      els.sourceCanvas.addEventListener('pointerup', onSourcePointerUp);
+      els.sourceCanvas.addEventListener('pointercancel', onSourcePointerUp);
+      els.sourceCanvas.addEventListener('pointerleave', () => {
+        if (state.draggingNode || state.srcView.isPanning) return;
+        state.hoveredNode = null;
+        scheduleRender();
+      });
+      els.sourceCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      for (const [canvas, view] of [[els.sourceCanvas, state.srcView], [els.previewCanvas, state.prevView]]) {
+        canvas.addEventListener('wheel', (e) => {
+          if (!state.image) return;
+          e.preventDefault();
+          const pos = getElementCanvasCoords(e, canvas);
+          zoomView(view, view.scale * Math.exp(-e.deltaY * 0.0015), pos.x, pos.y);
+        }, { passive: false });
+      }
+
+      // Preview panning
+      const pv = state.prevView;
+      els.previewCanvas.addEventListener('pointerdown', (e) => {
+        pv.isPanning = true;
+        pv.panStartX = e.clientX - pv.offsetX;
+        pv.panStartY = e.clientY - pv.offsetY;
+        els.previewCanvas.setPointerCapture?.(e.pointerId);
+      });
+      els.previewCanvas.addEventListener('pointermove', (e) => {
+        if (!pv.isPanning) return;
+        pv.offsetX = e.clientX - pv.panStartX;
+        pv.offsetY = e.clientY - pv.panStartY;
+        pv.isFit = false;
+        updateZoomLabels();
+        scheduleRender();
+      });
+      for (const type of ['pointerup', 'pointercancel']) {
+        els.previewCanvas.addEventListener(type, () => { pv.isPanning = false; });
+      }
+
+      // Keyboard shortcuts (source view)
+      window.addEventListener('keydown', (e) => {
+        if (!state.image || e.ctrlKey || e.metaKey || e.target.matches('input[type="number"]')) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          state.isSpaceDown = true;
+          els.sourceCanvas.style.cursor = 'grab';
+        } else if (e.key === '+' || e.key === '=') {
+          zoomAtCenter(state.srcView, els.sourceCanvasWrap, 1.25);
+        } else if (e.key === '-') {
+          zoomAtCenter(state.srcView, els.sourceCanvasWrap, 0.8);
+        } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.selectedArmId !== null) {
+          deleteArm(state.selectedArmId);
+        } else if (e.key === 'Escape') {
+          setPlacingCrop(false);
+          setArmMode(false);
+        } else if (e.key === '0') {
+          fitSourceView();
+        } else if (e.key === '1') {
+          zoomAtCenter(state.srcView, els.sourceCanvasWrap, 1 / state.srcView.scale);
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') state.isSpaceDown = false;
+      });
+
+      const observer = new ResizeObserver(() => {
+        if (state.srcView.isFit) fitSourceView();
+        if (state.prevView.isFit) fitPreviewView();
+        scheduleRender();
+      });
+      observer.observe(els.sourceCanvasWrap);
+      observer.observe(els.previewCanvasWrap);
+    }
+
+    // Initialize default state on load
+    setGridDivisions(3);
+    setExportMode('full');
+    setViewMode('split');
+    bindEvents();
+  </script>
+</body>
+</html>
