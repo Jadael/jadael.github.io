@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-s2sSHfwespe1FnNl8q1gUsRPYKmPAZEQQSAi1zdjZMk=' 'sha256-d0xxMXZR+jYZWIY2MyFcYcwGOtRRUX/vvl8l1yPkn58='; style-src 'sha256-r/R9fmpsp68NSmSSyfPs2XHrAdVfM030O6m6sHJ92qU='; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uPByMHNnVmpKT7tC8/vpe8Q3U+mfqhX/ENah84SPZdU=' 'sha256-fg0SC0rH/l+Q62dr9/ALh2lokXAstP/fu7OYHjy9H2M='; style-src 'sha256-F4NMp5ZeRdxXn5C0/4FzkpoPwREVAgEXPl9LUD44uao='; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Shift Match | Internet Witch</title>
@@ -26,7 +26,7 @@ a { color:var(--accent); }
 .panel { background:var(--panel); border:2px solid var(--brass); border-radius:4px; padding:clamp(1.25rem, 5vw, 2.5rem); display:flex; flex-direction:column; gap:1.25rem; }
 #bid, #noBid, #results, #inviteOut, #ballotOut, #addShift { display:flex; flex-direction:column; gap:1.25rem; }
 #addShift { padding-top:1rem; }
-#setupStatus { display:flex; flex-direction:column; gap:1.25rem; }
+#setupStatus, #ballotStatus { display:flex; flex-direction:column; gap:1.25rem; }
 #pauseRows { display:flex; flex-direction:column; gap:1rem; }
 #pauseRows:empty { display:none; }
 .hidden { display:none !important; }
@@ -37,6 +37,30 @@ a { color:var(--accent); }
 header nav.row { border-top:1px solid var(--brass-dark); padding-top:1.25rem; gap:0.6rem; }
 nav button { padding:0.55rem 0.85rem; }
 button.link { border:0; padding:0; color:var(--accent); text-decoration:underline; }
+.callout { display:flex; flex-direction:column; gap:0.9rem; }
+.steps { list-style:none; padding:0; display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:0.5rem; }
+.steps li { margin:0; max-width:none; border:1px solid var(--brass-dark); border-radius:4px; padding:0.7rem 0.8rem; display:flex; flex-direction:column; gap:0.25rem; font-size:0.78rem; line-height:1.5; }
+.steps li strong { color:var(--bright); }
+.steps li.done { border-color:#6fbf73; }
+.steps li.current { border-color:var(--brass-light); background:#2d1810; }
+.steps li.todo { opacity:0.55; }
+@media (max-width:600px) { .steps { grid-template-columns:1fr 1fr; } }
+.panel-block { border:1px solid var(--brass-dark); border-radius:4px; padding:1rem 1.1rem; display:flex; flex-direction:column; gap:0.9rem; }
+.panel-block.warning { border-color:var(--warn); }
+.panel-block.good { border-color:#6fbf73; }
+.panel-block h4, .set-card h5 { font:inherit; font-family:var(--display); font-size:1.15rem; color:var(--bright); font-weight:normal; }
+.set-card { display:flex; flex-direction:column; gap:0.9rem; }
+.set-body { display:flex; flex-direction:column; gap:0.9rem; }
+.done-card { border-left:4px solid #6fbf73; padding-left:0.9rem; }
+.done-title { color:var(--bright); }
+.done-list { font-size:0.8rem; color:var(--dim); margin:0.4rem 0 0.8rem; }
+.preview-line.ok { color:#9fd9a2; }
+.preview-line.bad { color:var(--brass-light); }
+.table-wrap { overflow-x:auto; }
+table { border-collapse:collapse; font-size:0.8rem; width:100%; }
+th, td { text-align:left; padding:0.45rem 0.6rem; border-bottom:1px solid #3a2420; vertical-align:top; }
+.edit-row td { padding:0.8rem 0; }
+.ballot-edit { border:1px solid var(--brass-dark); border-radius:4px; padding:0.9rem 1.1rem; display:flex; flex-direction:column; align-items:flex-start; gap:0.75rem; }
 .warning { border:1px solid var(--warn); border-radius:4px; padding:0.9rem 1.1rem; background:rgba(255,93,58,0.1); }
 .good { border:1px solid #6fbf73; border-radius:4px; padding:0.9rem 1.1rem; }
 ul, ol { padding-left:1.4rem; }
@@ -247,18 +271,19 @@ ORDER:
         <p class="hint" id="linkNote"></p>
     </div>
 
-    <h3>3. Collect ballots</h3>
+    <h3>3. Ballots and matching</h3>
     <label>Paste every ballot here (whole emails are fine)
         <textarea autocomplete="off" id="ballots" class="tall" spellcheck="false"></textarea></label>
-    <div class="row"><button type="button" id="checkBallots">Check ballots</button></div>
+    <div class="row"><button type="button" id="checkBallots">Read the ballots</button></div>
+    <ol id="steps" class="steps hidden" aria-label="Progress"></ol>
     <div id="ballotStatus" role="status"></div>
     <label class="inline hidden" id="ackRow"><input type="checkbox" id="ack"> I have read these warnings and want to run the match anyway.</label>
     <div class="row"><button type="button" id="run" class="primary">Run the match</button></div>
     <div id="runStatus" role="status"></div>
 
     <div id="results" class="hidden">
-        <h3>4. Results</h3>
-        <label>Group results (no names; send to everyone, the same copy to all)
+        <h3>Results</h3>
+        <label>Group results (names, employee IDs, rankings and assignments; send the same copy to everyone)
             <textarea autocomplete="off" id="groupText" class="tall" readonly></textarea></label>
         <div class="row"><button type="button" data-copy="groupText">Copy group results</button></div>
         <h3>One message per person</h3>
@@ -378,8 +403,8 @@ Ana gets A, Bo gets C, Cy gets B:  1 + 2 + 1 = 4. Nothing is lower.</pre>
         <li>Ballots contain names. They go wherever you send them.</li>
         <li>Browser extensions can read any page, including this one.</li>
         <li>A hosted page can be changed. A changed page could also show an old version date, so no page can vouch for itself.</li>
-        <li>Group results hide names, but in a small team people may recognise each other's rankings.</li>
-        <li>The draw can be re-run by anyone with the ballots, but a manager who adds or alters ballots before publishing changes the draw. Check that "Ballots counted" matches the real number of people.</li>
+        <li>Group results show everyone's name, employee ID and full ranking, like a posted schedule. Share them only where you would share the schedule.</li>
+        <li>The draw can be re-run by anyone with the ballots, but a manager who adds or alters ballots before publishing changes the draw. Check that the number of people counted matches the real number.</li>
         <li>The "my list" tie and left-out rules use a list the manager can change at any time before running the match.</li>
         <li>Anyone can create a ballot in any name. A roster catches names that do not belong.</li>
         <li>No tool can make a manager follow the results.</li>
@@ -408,8 +433,8 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_WORDS = { m:0, mo:0, mon:0, monday:0, tu:1, tue:1, tues:1, tuesday:1, w:2, we:2, wed:2, wednesday:2,
     th:3, thu:3, thur:3, thurs:3, thursday:3, f:4, fr:4, fri:4, friday:4, sa:5, sat:5, saturday:5, su:6, sun:6, sunday:6 };
 const TIE_RULES = {
-    lottery: 'a draw seeded from all the ballots',
-    spread: 'fewer low choices first, then a draw seeded from all the ballots',
+    lottery: "a random draw, worked out from everyone's ballots",
+    spread: "fewer low choices first, then a random draw worked out from everyone's ballots",
     order: 'an order chosen by the manager',
 };
 const clean = text => String(text).replace(/\r/g, '').replace(/[\u2013\u2014]/g, '-').replace(/[\u201c\u201d]/g, '"')
@@ -616,44 +641,147 @@ function publicText(setup) {
 const bidId = setup => fingerprint(publicText(setup));
 
 /* ─── Ballots ─── */
-async function makeBallot(setup, { name, employeeId = '', ranking, word }) {
-    word = word || Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('');
-    const ballot = { bid: await bidId(setup), name: tidy(name), employeeId: tidy(employeeId), word, ranking };
-    ballot.code = await fingerprint([ballot.bid, ballot.name, ballot.employeeId, word, ranking.join(' ')].join('\n'));
+/* How a person appears everywhere except in invitations: the name, and the employee ID when there is one. */
+const nameAndId = (name, id) => id ? `${name} (ID ${id})` : name;
+async function makeBallot(setup, { name, employeeId = '', ranking }) {
+    const ballot = { bid: await bidId(setup), name: tidy(name), employeeId: tidy(employeeId), ranking };
+    ballot.label = nameAndId(ballot.name, ballot.employeeId);
     ballot.text = ['--- MY SHIFT RANKING ---', `Bid: ${ballot.bid}`, `Name: ${ballot.name}`, `Employee ID: ${ballot.employeeId}`,
-        `Check word: ${word}`, `Ranking (best first): ${ranking.join(' ')}`, `My ballot code: ${ballot.code}`, '--- END ---'].join('\n');
+        `Ranking (best first): ${ranking.join(' ')}`, '--- END ---'].join('\n');
     return ballot;
 }
 
 /* Reads any number of ballots out of a paste; surrounding email text is ignored. */
 async function parseBallots(setup, text) {
-    const ballots = [], errors = [], conflicts = [];
-    const blocks = clean(text).join('\n').split(/-+ *MY SHIFT RANKING *-+/i).slice(1);
+    const errors = [], hints = [], notices = [], received = [], changes = [];
+    const bid = await bidId(setup), ids = setup.shifts.map(s => s.id);
+    const pick = (block, label) => (new RegExp(`^${label} *:(.*)$`, 'im').exec(block) || [, ''])[1].trim();
+    /* "A B C", "a, b, c" and "ABC" all mean the same thing. */
+    const readRanking = raw => raw.toUpperCase().split(/[\s,>]+/).filter(Boolean).flatMap(token => {
+        const parts = [];
+        for (let rest = token; rest;) {
+            const hit = ids.filter(i => rest.startsWith(i)).sort((a, b) => b.length - a.length)[0];
+            if (!hit) return [token];
+            parts.push(hit); rest = rest.slice(hit.length);
+        }
+        return parts;
+    });
+    const idText = who => who.employeeId ? `ID ${who.employeeId}` : 'no ID';
+
+    /* The manager's corrections and set-asides are plain blocks in the same pasted text, so they are saved with it.
+       A ballot is identified by what it said when it arrived: name, ID, ranking (and which copy, if it came twice). */
+    const actions = new Map();
+    const source = clean(text).join('\n').replace(/-+ *MANAGER (CORRECTION|SET ASIDE) *-+([\s\S]*?)(?:^-+ *END *-+|$(?![\s\S]))/gim, (all, kind, body) => {
+        const from = tidy(pick(body, 'Name')), sentId = tidy(pick(body, 'Employee ID'));
+        const key = [from.toLowerCase(), sentId.toLowerCase(), readRanking(pick(body, 'Ranking \\(best first\\)')).join(' '), +pick(body, 'Copy') || 1].join('|');
+        actions.set(key, { from, aside: /SET ASIDE/i.test(kind), name: tidy(pick(body, 'Count as name')), employeeId: tidy(pick(body, 'Count as employee ID')),
+            reason: tidy(pick(body, 'Reason')) });
+        return '\n';
+    });
+
+    const blocks = source.split(/-+ *MY SHIFT RANKING *-+/i).slice(1);
     if (!blocks.length) errors.push('No ballots found.');
-    const id = await bidId(setup), ids = setup.shifts.map(s => s.id);
+    let oldVersion = 0, unreadable = 0;
+    const copies = new Map();
     for (const [n, block] of blocks.entries()) {
-        const field = label => (new RegExp(`^${label} *:(.*)$`, 'im').exec(block) || [, ''])[1].trim();
-        const name = tidy(field('Name')), who = name || `Ballot ${n + 1}`;
-        /* Email programs wrap long lines, so the ranking runs until the code line. */
-        const ranking = (/^Ranking \(best first\) *:([\s\S]*?)^My ballot code/im.exec(block) || [, ''])[1].toUpperCase().split(/[\s,>]+/).filter(Boolean);
-        if (field('Bid') !== id) { errors.push(`${who}: ballot is for a different version of this bid.`); continue; }
+        const name = tidy(pick(block, 'Name')), who = name || `Ballot ${n + 1}`, employeeId = tidy(pick(block, 'Employee ID'));
+        /* Email programs wrap long lines, so the ranking runs until the END line. */
+        const line = /^Ranking\b[^:\n]*:([\s\S]*?)(?:^-+ *END|$(?![\s\S]))/im.exec(block);
+        const ranking = readRanking(line ? line[1] : '');
+        if (pick(block, 'Bid') !== bid) { oldVersion++; errors.push(`${who}: this ballot was made from a different version of the shift list. Ask for a new one from the latest link.`); continue; }
         if (!name) { errors.push(`${who}: no name.`); continue; }
         if (ranking.length !== ids.length || new Set(ranking).size !== ids.length || ranking.some(r => !ids.includes(r))) {
-            errors.push(`${who}: must rank each of ${ids.join(' ')} exactly once.`); continue;
+            unreadable++;
+            const missing = ids.filter(i => !ranking.includes(i)), unknown = [...new Set(ranking.filter(r => !ids.includes(r)))];
+            const twice = [...new Set(ranking.filter((r, i) => ranking.indexOf(r) !== i))];
+            errors.push(line ? `${who}: the ranking line says "${line[1].trim().replace(/\s+/g, ' ')}", which does not list each of ${ids.join(' ')} exactly once.` +
+                (missing.length ? ` Missing: ${missing.join(' ')}.` : '') + (unknown.length ? ` Not a shift: ${unknown.join(' ')}.` : '') +
+                (twice.length ? ` Listed twice: ${twice.join(' ')}.` : '')
+                : `${who}: there is no "Ranking (best first):" line.`);
+            continue;
         }
-        const ballot = await makeBallot(setup, { name, employeeId: field('Employee ID'), word: field('Check word'), ranking });
-        if (field('My ballot code') !== ballot.code) { errors.push(`${who}: the text was changed after it was created.`); continue; }
-        ballots.push(ballot);
+        const base = [name.toLowerCase(), employeeId.toLowerCase(), ranking.join(' ')].join('|'), copy = (copies.get(base) || 0) + 1;
+        copies.set(base, copy);
+        received.push({ n: received.length + 1, name, employeeId, ranking, sent: { name, employeeId }, copy, key: `${base}|${copy}`, counted: true });
     }
-    /* One person, one ballot. Picking one of two would let whoever is pasted first win, so neither counts. */
-    const person = b => JSON.stringify([b.name.toLowerCase(), b.employeeId.toLowerCase()]);
-    const unique = [...new Map(ballots.map(b => [b.code, b])).values()];
-    const groups = new Map();
-    for (const b of unique) groups.set(person(b), [...(groups.get(person(b)) || []), b]);
+    if (oldVersion) hints.push(oldVersion * 2 >= blocks.length
+        ? 'Most ballots were made from a different version of the shift list. The list probably changed after the invitation went out. Send a new invitation to everyone and collect the ballots again.'
+        : `${oldVersion} ballot${oldVersion > 1 ? 's were' : ' was'} made from an older version of the shift list. Ask ${oldVersion > 1 ? 'those people' : 'that person'} to rank again from the latest link.`);
+    if (unreadable) hints.push('For ballots that cannot be read, ask the person to send it again straight from the app, without retyping it.');
+
+    /* Apply what the manager decided. */
+    const used = new Set();
+    for (const e of received) {
+        const a = actions.get(e.key);
+        if (!a) continue;
+        used.add(e.key); e.action = a;
+        if (a.aside) e.counted = false;
+        else if (a.name && (a.name !== e.name || a.employeeId !== e.employeeId)) { e.name = a.name; e.employeeId = a.employeeId; e.corrected = true; }
+    }
+    for (const [key, a] of actions) if (!used.has(key)) notices.push(`A change you recorded for a ballot from ${a.from} no longer matches any ballot, so it was ignored.`);
+
+    /* Ballots with the same name. Different people sharing a name are fine if their employee IDs tell them apart. */
+    const groups = new Map(), attention = [], conflicts = [], blocked = new Set();
+    for (const e of received.filter(e => e.counted)) groups.set(e.name.toLowerCase(), [...(groups.get(e.name.toLowerCase()) || []), e]);
     for (const same of groups.values()) {
-        if (same.length > 1) conflicts.push(`${same[0].name}: ${same.length} different ballots (codes ${same.map(b => b.code).join(' and ')}). Delete all but one.`);
+        if (same.length < 2) continue;
+        const [first] = same, name = first.name, rank = e => e.ranking.join(' '), idOf = e => e.employeeId.toLowerCase();
+        const idList = same.map(idOf), labels = same.map(e => nameAndId(e.name, e.employeeId).toLowerCase());
+        const distinct = new Set(labels).size === labels.length;
+        /* Different IDs tell people apart by themselves. If only some have IDs, the manager has to say they are different people. */
+        if (distinct && (idList.every(Boolean) || same.some(e => e.action))) {
+            same.forEach(e => { e.twin = true; });
+            notices.push(`${same.length} people are named ${name}. The results tell them apart by employee ID${idList.every(Boolean) ? '' : ' where they have one'}.`);
+            continue;
+        }
+        const withId = idList.filter(Boolean);
+        let kind, hint;
+        if (same.every(e => rank(e) === rank(first)) && new Set(withId).size <= 1) {
+            kind = 'identical';
+            hint = 'These ballots say exactly the same thing. They may be one ballot received more than once (pasted twice, or emailed twice). But name twins are common, so they could be two people who ranked the same way. If they are different people, give each their employee ID or a middle initial below.';
+        } else if (withId.length !== new Set(withId).size) {
+            kind = 'same-id';
+            hint = 'Same name and same employee ID, but different rankings. That is most likely one person who sent more than once or changed their mind. Keep the one you trust (usually the latest) and do not count the others. If a wrong ID was typed for someone else, correct it below.';
+        } else if (withId.length) {
+            kind = 'mixed';
+            hint = 'Some of these ballots have an employee ID and some do not. If one person sent both, keep the one with the ID (or the latest). If they are different people, give each one an employee ID below.';
+        } else {
+            kind = 'twins';
+            hint = 'Name twins are common. If these are different people, ask each for their employee ID (or add a middle initial) and enter it below. If it is one person who sent more than once, keep only the latest. If you cannot tell who sent which, ask each person to send their ballot again with their ID.';
+        }
+        same.forEach(e => blocked.add(e));
+        attention.push({ kind, name, hint, entries: same, canConfirm: distinct });
+        conflicts.push(`${same.length} ballots with the name ${name}, and the app can't tell which ones to count.`);
     }
-    return { ballots: unique.filter(b => groups.get(person(b)).length === 1), errors: [...errors, ...conflicts], conflicts };
+
+    /* The label is what the results call this ballot: the name, plus the ID when people share a name. */
+    const counted = received.filter(e => e.counted && !blocked.has(e));
+    const ballots = [];
+    for (const e of counted) {
+        e.label = nameAndId(e.name, e.employeeId);
+        ballots.push({ ...(await makeBallot(setup, { name: e.name, employeeId: e.employeeId, ranking: e.ranking })), label: e.label, sent: e.sent, copy: e.copy });
+    }
+    for (const e of received) {
+        const a = e.action;
+        if (!a || blocked.has(e)) continue;
+        const sent = `Ballot from ${e.sent.name} (${idText(e.sent)}), ranking ${e.ranking.join(' ')}${e.copy > 1 ? `, copy ${e.copy}` : ''}`;
+        if (a.aside) changes.push(`${sent}: not counted. Reason: ${a.reason || 'none given'}`);
+        else if (a.name) changes.push(`${sent}: counted as "${e.label}" (name ${e.name}, ${idText(e)}). Reason: ${a.reason || 'none given'}`);
+    }
+    for (const e of received) e.blocked = blocked.has(e);
+    /* Ballots that belong together: same name as sent, or same name now. The manager reconciles a whole set at once. */
+    const parent = received.map((_, i) => i), find = i => parent[i] === i ? i : (parent[i] = find(parent[i]));
+    const link = (key, i) => { if (seenKey.has(key)) parent[find(i)] = find(seenKey.get(key)); else seenKey.set(key, i); };
+    const seenKey = new Map();
+    received.forEach((e, i) => { link('s:' + e.sent.name.toLowerCase(), i); if (e.counted) link('c:' + e.name.toLowerCase(), i); });
+    const bySet = new Map();
+    received.forEach((e, i) => bySet.set(find(i), [...(bySet.get(find(i)) || []), e]));
+    const sets = [...bySet.values()].filter(list => list.length > 1 || list.some(e => e.action || e.blocked)).map(entries => {
+        const needsDecision = entries.some(e => e.blocked), done = !needsDecision && entries.some(e => e.action);
+        return { id: 'set-' + entries[0].n, entries, needsDecision, done, auto: !needsDecision && !done && entries.length > 1,
+            hints: attention.filter(a => a.entries.some(e => entries.includes(e))).map(a => a.hint) };
+    });
+    return { ballots, errors: [...errors, ...conflicts], conflicts, attention, received, sets, changes, notices, hints };
 }
 
 /* ─── Matching ─── */
@@ -689,7 +817,7 @@ function hungarian(cost) {
     return { column, total, u: u.slice(1), v: v.slice(1) };
 }
 
-/* entries: [{ code, ranking }] in tie order (first = first pick among equal results). */
+/* entries: [{ name, ranking }] in tie order (first = first pick among equal results). */
 function solve(setup, entries) {
     const shifts = setup.shifts;
     const levels = [...new Set(shifts.map(s => s.priority))].sort((a, b) => a - b);
@@ -727,8 +855,8 @@ function solve(setup, entries) {
     });
 
     const assignments = [
-        ...bidders.map((e, i) => ({ code: e.code, ranking: e.ranking, shift: slots[taken[i]].id, choice: rank(e, slots[taken[i]]) })),
-        ...left.map(e => ({ code: e.code, ranking: e.ranking, shift: null, choice: null })),
+        ...bidders.map((e, i) => ({ name: e.name, ranking: e.ranking, shift: slots[taken[i]].id, choice: rank(e, slots[taken[i]]) })),
+        ...left.map(e => ({ name: e.name, ranking: e.ranking, shift: null, choice: null })),
     ];
     const filled = id => assignments.filter(a => a.shift === id).length;
     return {
@@ -739,13 +867,13 @@ function solve(setup, entries) {
     };
 }
 
-/* Puts entries in tie order. `ordered` is the manager's list of codes, used by the "order" rules. */
+/* Puts entries in tie order. `ordered` is the manager's list of names, used by the "order" rules. */
 async function arrange(setup, entries, ordered) {
     const id = await bidId(setup);
-    const seed = await fingerprint([id, ...entries.map(e => `${e.code} ${e.ranking.join(' ')}`).sort()].join('\n'));
-    const drawn = await Promise.all(entries.map(async e => ({ e, key: await fingerprint(seed + e.code) })));
+    const seed = await fingerprint([id, ...entries.map(e => `${e.name} ${e.ranking.join(' ')}`).sort()].join('\n'));
+    const drawn = await Promise.all(entries.map(async e => ({ e, key: await fingerprint(seed + e.name) })));
     const lottery = drawn.sort((a, b) => a.key < b.key ? -1 : 1).map(d => d.e);
-    const listed = [...lottery].sort((a, b) => ordered.indexOf(a.code) - ordered.indexOf(b.code));
+    const listed = [...lottery].sort((a, b) => ordered.indexOf(a.name) - ordered.indexOf(b.name));
     const seats = setup.shifts.reduce((t, s) => t + s.count, 0);
     let queue = setup.tie === 'order' ? listed : lottery;
     if (entries.length > seats) {
@@ -756,33 +884,43 @@ async function arrange(setup, entries, ordered) {
     return { seed, queue };
 }
 
-async function run(setup, ballots) {
+async function run(setup, ballots, changes = []) {
     let ordered = [];
     if (setup.tie === 'order' || setup.unassigned === 'order') {
         ordered = setup.order.map(line => {
             const want = tidy(line).toLowerCase();
             const hit = ballots.filter(b => b.name.toLowerCase() === want || (b.employeeId && b.employeeId.toLowerCase() === want));
-            return hit.length === 1 ? hit[0].code : null;
+            return hit.length === 1 ? hit[0].label : null;
         }).filter(Boolean);
-        const missing = ballots.filter(b => !ordered.includes(b.code));
-        if (missing.length) throw new Error('The ORDER list needs exactly one line for: ' + missing.map(b => b.name).join(', '));
+        const missing = ballots.filter(b => !ordered.includes(b.label));
+        if (missing.length) throw new Error('The ORDER list needs exactly one line for: ' + missing.map(b => b.label).join(', ') + '. People who share a name can be listed by employee ID.');
     }
-    const { seed, queue } = await arrange(setup, ballots, ordered);
-    const result = { ...solve(setup, queue), seed, ordered };
+    const { seed, queue } = await arrange(setup, ballots.map(b => ({ name: b.label, ranking: b.ranking })), ordered);
+    const result = { ...solve(setup, queue), seed, ordered, changes };
     result.text = await resultsText(setup, result);
     return result;
 }
 
-/* ─── Group results (no names) and the employee's check ─── */
+/* ─── Group results and the employee's check ─── */
+const TABLE = 'Name and ID | ranking | shift | choice number';
 async function resultsText(setup, result) {
-    const body = ['--- SHIFT BID RESULTS ---', `App version: ${VERSION}`, `Bid: ${await bidId(setup)}`,
-        `Ballots counted: ${result.assignments.length}`, `Tie rule: ${TIE_RULES[setup.tie]}`, `Draw seed: ${result.seed}`,
+    const label = s => `${s.id}${s.name ? ` "${s.name}"` : ''}`;
+    const byPerson = [...result.assignments].sort((a, b) => a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : a.name < b.name ? -1 : 1);
+    const left = byPerson.filter(a => !a.shift);
+    const body = ['--- SHIFT BID RESULTS ---', `Results: ${setup.title || 'Shift bid'}`, '',
+        'WHO GOT WHAT', ...byPerson.filter(a => a.shift).map(a => `${a.name}: ${label(setup.shifts.find(s => s.id === a.shift))} (choice ${a.choice})`),
+        ...(left.length ? ['', 'Not assigned a shift: ' + left.map(a => a.name).join(', ')] : []), '',
+        'WHO IS ON EACH SHIFT', ...setup.shifts.map(s => {
+            const who = byPerson.filter(a => a.shift === s.id).map(a => a.name), open = s.count - who.length;
+            return `${label(s)}: ${who.length ? who.join(', ') : 'nobody'}${open ? (who.length ? ` (${open} opening${open > 1 ? 's' : ''} unfilled)` : ' (unfilled)') : ''}`;
+        }),
+        ...((result.changes || []).length ? ['', 'CHANGES THE MANAGER MADE TO BALLOTS', ...result.changes.map(l => '- ' + l)] : []), '',
+        '--- DETAILS FOR CHECKING (you can skip this part) ---', `App version: ${VERSION}`, `Bid: ${await bidId(setup)}`,
+        `People counted: ${result.assignments.length}`, `Tie rule: ${TIE_RULES[setup.tie]}`, `Draw number: ${result.seed}`,
         `Total of all choice numbers: ${result.total} (lower is better)`,
-        ...(result.ordered.length ? [`Manager's order: ${result.ordered.join(' ')}`] : []),
-        '', 'Ballot code | ranking | shift | choice number',
-        ...[...result.assignments].sort((a, b) => a.code < b.code ? -1 : 1)
-            .map(a => `${a.code} | ${a.ranking.join(' ')} | ${a.shift || 'none'} | ${a.choice || '-'}`),
-        '', ...result.empty.map(e => `Unfilled: ${e.id} x${e.openings}`), '', publicText(setup)].join('\n').replace(/\n{3,}/g, '\n\n');
+        ...(result.ordered.length ? ['', "Manager's order (used for ties):", ...result.ordered.map((n, i) => `${i + 1}. ${n}`)] : []),
+        '', TABLE, ...byPerson.map(a => `${a.name} | ${a.ranking.join(' ')} | ${a.shift || 'none'} | ${a.choice || '-'}`),
+        '', publicText(setup)].join('\n').replace(/\n{3,}/g, '\n\n');
     return `${body}\nResult code: ${await fingerprint(body)}\n--- END ---`;
 }
 
@@ -794,26 +932,45 @@ async function check(resultsPaste, ballotPaste) {
     const lines = head < 0 ? [] : ['--- SHIFT BID RESULTS ---', ...all.slice(head + 1)];
     const start = lines.findIndex(l => l.startsWith('SHIFT BID:'));
     const end = lines.findIndex(l => l.startsWith('Result code:'));
-    if (start < 0 || end < 0) return { ok: false, problems: ['These do not look like complete results.'] };
+    if (start < 0 || end < 0) return { ok: false, problems: ['This does not look like a complete set of results. Paste everything from "--- SHIFT BID RESULTS ---" to "--- END ---".'] };
     const { setup, errors } = parseSetup(lines.slice(start, end).join('\n'));
     if (errors.length) return { ok: false, problems: errors };
-    const rows = lines.map(l => /^([A-Z0-9-]{19}) \| ([A-Z0-9 ]+) \| /.exec(l)).filter(Boolean)
-        .map(m => ({ code: m[1], ranking: m[2].split(' ') }));
-    const ordered = ((lines.find(l => l.startsWith("Manager's order:")) || '').split(':')[1] || '').trim().split(' ');
+    /* Lines under a heading, up to the first line that no longer fits. */
+    const under = (heading, pattern) => {
+        const out = [], from = lines.findIndex(l => l.startsWith(heading));
+        for (let i = from + 1; from >= 0 && i < lines.length; i++) {
+            const m = pattern.exec(lines[i]);
+            if (m) out.push(m); else if (lines[i]) break;
+        }
+        return out;
+    };
+    const rows = under(TABLE, /^(.+) \| ([A-Z0-9 ]+) \| (\S+) \| (\S+)$/).map(m => ({ name: m[1], ranking: m[2].split(' ') }));
+    const ordered = under("Manager's order", /^\d+\. (.+)$/).map(m => m[1]);
+    const changes = under('CHANGES THE MANAGER MADE', /^- (.+)$/).map(m => m[1]);
     const { seed, queue } = await arrange(setup, rows, ordered);
-    const rebuilt = await resultsText(setup, { ...solve(setup, queue), seed, ordered: ordered.filter(Boolean) });
+    const rebuilt = await resultsText(setup, { ...solve(setup, queue), seed, ordered, changes });
     const squash = t => clean(t).filter(Boolean).join('\n');
     if (!squash(lines.join('\n')).startsWith(squash(rebuilt).replace(/\n--- END ---$/, ''))) {
-        problems.push('Recalculating does not give these results. They were edited, cut off, or made by a different app version.');
+        problems.push('These results do not match what this app calculates from the same ballots. They may have been edited, cut off by an email program, or made with a different app version.');
     }
-    const mine = await parseBallots(setup, ballotPaste);
+    const mine = await parseBallots(setup, ballotPaste), notes = [];
     problems.push(...mine.errors);
     for (const ballot of mine.ballots) {
-        const row = rows.find(r => r.code === ballot.code);
-        if (!row) problems.push('Your ballot is not in these results.');
-        else if (row.ranking.join(' ') !== ballot.ranking.join(' ')) problems.push('Your ranking was changed.');
+        const sent = `Ballot from ${ballot.name} (${ballot.employeeId ? 'ID ' + ballot.employeeId : 'no ID'}), ranking ${ballot.ranking.join(' ')}:`;
+        const change = changes.find(l => l.toLowerCase().startsWith(sent.toLowerCase()));
+        const counted = change && /^counted as "(.+?)" \(/.exec(change.slice(sent.length).trim());
+        if (change && !counted) { problems.push(`The results say this ballot was not counted: ${change}`); continue; }
+        const labels = counted ? [counted[1]] : [ballot.label, ballot.name];
+        const row = rows.find(r => labels.some(l => l.toLowerCase() === r.name.toLowerCase()));
+        if (counted) notes.push(`The manager corrected the name or ID on your ballot, and it was counted as "${counted[1]}": ${change}`);
+        if (!row) problems.push(`${ballot.name} is not listed in these results.`);
+        else if (row.ranking.join(' ') !== ballot.ranking.join(' ')) {
+            problems.push(`The ranking listed for ${row.name} (${row.ranking.join(' ')}) is different from your ballot (${ballot.ranking.join(' ')}).`);
+            const note = changes.find(l => l.toLowerCase().startsWith(`ballot from ${ballot.name.toLowerCase()} (`));
+            if (note) problems.push('The results say the manager made changes to ballots with your name: ' + note);
+        }
     }
-    return { ok: problems.length === 0, problems, count: rows.length, code: resultCode({ text: rebuilt }) };
+    return { ok: problems.length === 0, problems, notes, count: rows.length, code: resultCode({ text: rebuilt }) };
 }
 
 /* ─── Roster ─── */
@@ -839,19 +996,18 @@ function findOnRoster(people, ballot) {
 function rosterCheck(setup, ballots) {
     const people = setup.roster.map(rosterEntry), problems = [], seen = new Map();
     ballots.forEach((b, i) => ballots.slice(0, i).forEach(a => {
-        if (sameText(a.name, b.name)) problems.push(`Two ballots are named ${b.name}. Check they are two different people.`);
-        else if (b.employeeId && sameText(a.employeeId, b.employeeId)) problems.push(`${a.name} and ${b.name} gave the same employee ID. Check they are two different people.`);
+        if (b.employeeId && sameText(a.employeeId, b.employeeId)) problems.push(`${a.name} and ${b.name} gave the same employee ID. If it is one person under two names, correct one name below; if a wrong ID was typed, correct the ID.`);
     }));
     if (!people.length) return problems;
     for (const b of ballots) {
         const p = findOnRoster(people, b);
-        if (!p) { problems.push(`${b.name}: not found on the roster (or matches more than one line).`); continue; }
+        if (!p) { problems.push(`${b.name}: not found on the roster (or matches more than one line). Check the spelling. If you know who sent it, correct the name under "All ballots" below; otherwise ask them.`); continue; }
         if (seen.has(p)) problems.push(`${b.name} and ${seen.get(p)} both match the roster line for ${p.name}.`);
         seen.set(p, b.name);
-        if (p.id && !sameText(p.id, b.employeeId)) problems.push(`${b.name}: ID on ballot "${b.employeeId}" differs from roster "${p.id}".`);
-        if (!sameText(p.name, b.name)) problems.push(`${b.name}: matched by ID to roster name "${p.name}".`);
+        if (p.id && !sameText(p.id, b.employeeId)) problems.push(`${b.name}: ID on ballot "${b.employeeId}" differs from roster "${p.id}". Ask them to confirm, or correct the ID below.`);
+        if (!sameText(p.name, b.name)) problems.push(`${b.name}: matched by ID to roster name "${p.name}". If this person used the wrong name, correct it below.`);
     }
-    for (const p of people) if (!seen.has(p)) problems.push(`${p.name}: on the roster, no ballot received.`);
+    for (const p of people) if (!seen.has(p)) problems.push(`${p.name}: on the roster, no ballot received. Ask them to send one. You can run without it, but they will not be part of the match.`);
     return problems;
 }
 
@@ -859,7 +1015,7 @@ function rosterCheck(setup, ballots) {
 const resultCode = result => (/^Result code: (.*)$/m.exec(result.text) || [, ''])[1];
 const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 11) >>> 0 < 3 ? 0 : n % 10] || 'th');
 const byName = (ballots, result) => ballots
-    .map(b => ({ ...b, ...result.assignments.find(a => a.code === b.code) }))
+    .map(b => { const a = result.assignments.find(x => x.name === b.label); return { ...b, shift: a.shift, choice: a.choice }; })
     .sort((a, b) => a.name.localeCompare(b.name));
 
 function messages(setup, ballots, result) {
@@ -869,32 +1025,33 @@ function messages(setup, ballots, result) {
             shift ? `Your shift for "${setup.title}": ${shift.id}${shift.name ? ` "${shift.name}"` : ''} (your ${ordinal(p.choice)} choice)`
                 : `For "${setup.title}" there were more people than openings, and you were not assigned a shift. Please talk to me about next steps.`,
             ...(shift ? [...shiftLines(shift).map(l => '  ' + l), `Times are in ${setup.timezone}.`] : []), '',
-            `Your ballot code: ${p.code}`, `Result code (the same for everyone): ${resultCode(result)}`,
-            'To check that your ranking was not changed, open the app, choose "Check results", and paste the group results and your saved ballot.',
+            `Counted as: ${p.label}`, `Result code (the same for everyone): ${resultCode(result)}`,
+            'To double-check, open the app, choose "Check results", and paste the group results and your saved ballot.',
         ].join('\n') };
     });
 }
 
 function auditReport(setup, ballots, result, warnings = []) {
-    const people = byName(ballots, result), who = code => people.find(p => p.code === code).name;
-    return ['SHIFT BID AUDIT REPORT (contains names: keep with your records)', `App version: ${VERSION}`,
+    const people = byName(ballots, result);
+    return ['SHIFT BID AUDIT REPORT (includes names and employee IDs; keep it with your records)', `App version: ${VERSION}`,
         `Result code: ${resultCode(result)}`, '',
         '== 1. Setup as entered ==', publicText(setup),
         ...(setup.roster.length ? ['', 'ROSTER:', ...setup.roster] : []),
         ...(setup.order.length ? ['', 'ORDER:', ...setup.order] : []), '',
         '== 2. Ballots counted ==', ...people.map(p => p.text + '\n'),
+        ...((result.changes || []).length ? ['== 2b. Changes the manager made to ballots ==', ...result.changes.map(l => '- ' + l), ''] : []),
         '== 3. Warnings shown to the manager ==', ...(warnings.length || setup.shifts.some(s => shiftWarnings(s).length)
             ? [...setup.shifts.flatMap(shiftWarnings), ...warnings] : ['none']), '',
         '== 4. Rules applied ==',
         'The cost of giving a person a shift is the number they ranked it (1 = first choice). The lowest total wins.',
         `Ties: ${TIE_RULES[setup.tie]}.`,
         'Shift priority: lower numbers must be filled first. Seniority and performance are not inputs.',
-        `Draw seed: ${result.seed}`,
-        'The seed is a fingerprint of the bid ID and every ballot code with its ranking.', '',
+        `Draw number: ${result.seed}`,
+        'The draw number is a fingerprint of the bid ID and every name with its ranking. Anyone with the group results gets the same draw.', '',
         '== 5. Tie order used (first gets first pick among equally low totals) ==',
-        ...result.assignments.map((a, i) => `${i + 1}. ${who(a.code)} (${a.code})`), '',
+        ...result.assignments.map((a, i) => `${i + 1}. ${a.name}`), '',
         '== 6. Result ==',
-        ...people.map(p => `${p.name}: ${p.shift ? `shift ${p.shift}, choice ${p.choice}` : 'no shift'}`),
+        ...people.map(p => `${p.label}: ${p.shift ? `shift ${p.shift}, choice ${p.choice}` : 'no shift'}`),
         ...result.empty.map(e => `Unfilled: shift ${e.id} x${e.openings}`),
         `Total of choice numbers: ${result.total}`, '',
         '== 7. How to check that no lower total exists ==',
@@ -916,10 +1073,10 @@ const csv = rows => rows.map(r => r.map(v => {
 
 function assignmentsCsv(setup, ballots, result) {
     const roster = setup.roster.map(rosterEntry);
-    return csv([['name', 'employee_id', 'email', 'ballot_code', 'ranking', 'shift', 'shift_name', 'choice_number', 'schedule', 'timezone', 'result_code'],
+    return csv([['name', 'employee_id', 'email', 'ranking', 'shift', 'shift_name', 'choice_number', 'schedule', 'timezone', 'result_code'],
         ...byName(ballots, result).map(p => {
             const s = setup.shifts.find(x => x.id === p.shift);
-            return [p.name, p.employeeId, (findOnRoster(roster, p) || {}).email, p.code, p.ranking.join(' '), p.shift, s && s.name,
+            return [p.name, p.employeeId, (findOnRoster(roster, p) || {}).email, p.ranking.join(' '), p.shift, s && s.name,
                 p.choice ?? '', s && shiftLines(s).join('; '), setup.timezone, resultCode(result)];
         })]);
 }
@@ -927,7 +1084,7 @@ function assignmentsCsv(setup, ballots, result) {
 function proofCsv(ballots, result) {
     const { costs, rowPrice, columnPrice, columns } = result.proof;
     const label = i => i < result.assignments.length && result.assignments[i].shift
-        ? ballots.find(b => b.code === result.assignments[i].code).name : '(empty seat)';
+        ? result.assignments[i].name : '(empty seat)';
     return csv([['person', ...columns.map((c, j) => `${c} #${columns.slice(0, j + 1).filter(x => x === c).length}`), 'row_price'],
         ...costs.map((row, i) => [label(i), ...row.map(c => c >= 1e12 ? 'not allowed' : c), rowPrice[i]]),
         ['column_price', ...columnPrice, '']]);
@@ -1106,6 +1263,9 @@ function stale(setupChanged) {
     $('ack').checked = false;
     $('runStatus').replaceChildren();
     $('ballotStatus').replaceChildren();
+    matched = false;
+    if (lastData && !setupChanged) renderSteps(lastData, false);
+    else show($('steps'), false);
     if (setupChanged) show($('inviteOut'), false);
 }
 function syncFields() {
@@ -1222,18 +1382,180 @@ $('invite').addEventListener('click', async () => {
     show($('inviteOut'), true);
 });
 
+/* ─── Ballots: Received → Reconcile → Ready to match → Results ─── */
+/* Edits are held here, per ballot, until the manager applies a whole set at once. */
+const staged = new Map();
+let lastData = null, matched = false;
+const inputsOf = e => { if (!staged.has(e.key)) staged.set(e.key, { name: e.name, id: e.employeeId, out: !e.counted }); return staged.get(e.key); };
+const squash = text => text.trim().replace(/\s+/g, ' ');
+const idWords = id => id ? `ID ${id}` : 'no ID';
+
+/* Writes a decision into the ballots box as plain text, so it is saved with the work and printed in the results. */
+function recordChange(kind, e, lines) {
+    const block = [`--- MANAGER ${kind} ---`, `Name: ${e.sent.name}`, `Employee ID: ${e.sent.employeeId}`, `Ranking (best first): ${e.ranking.join(' ')}`,
+        ...(e.copy > 1 ? [`Copy: ${e.copy}`] : []), ...lines, '--- END ---'];
+    $('ballots').value = `${$('ballots').value.trimEnd()}\n\n${block.join('\n')}\n`;
+}
+async function applyChange() {
+    stale(false);
+    current = await gather();
+}
+/* What the results would call each ballot of a set, and whether any two would still be the same. */
+function previewSet(entries) {
+    const rows = entries.map(e => ({ e, ...inputsOf(e), name: squash(inputsOf(e).name), id: squash(inputsOf(e).id) })).filter(r => !r.out);
+    const labels = rows.map(r => r.id ? `${r.name} (ID ${r.id})` : r.name);
+    const clashes = [...new Set(labels.filter((l, i) => labels.findIndex(x => x.toLowerCase() === l.toLowerCase()) !== i))];
+    return { labels, clashes, left: entries.length - rows.length, blank: rows.filter(r => !r.name).length };
+}
+function setEditor(set) {
+    const reason = el('input', { autocomplete: 'off', ariaLabel: 'Reason for these changes', placeholder: 'For example: Ann Lee in Sales confirmed by phone, her ID is 1042' });
+    const message = el('p', { className: 'hint' }), preview = el('p', { className: 'preview-line' });
+    const rows = set.entries.map(e => {
+        const st = inputsOf(e);
+        const name = el('input', { value: st.name, autocomplete: 'off', ariaLabel: `Name on ballot ${e.n}`, oninput: () => { st.name = name.value; refresh(); } });
+        const id = el('input', { value: st.id, autocomplete: 'off', ariaLabel: `Employee ID on ballot ${e.n}`, oninput: () => { st.id = id.value; refresh(); } });
+        const count = el('select', { ariaLabel: `Count ballot ${e.n}?`, onchange: () => { st.out = count.value === 'no'; refresh(); } },
+            el('option', { value: 'yes', textContent: 'Count this ballot' }), el('option', { value: 'no', textContent: 'Do not count this ballot' }));
+        count.value = st.out ? 'no' : 'yes';
+        const only = set.entries.length > 1 ? el('button', { type: 'button', textContent: 'Keep only this one', onclick: () => {
+            for (const o of set.entries) { inputsOf(o).out = o !== e; }
+            draw();
+        } }) : '';
+        const arrived = e.sent.name !== e.name || e.sent.employeeId !== e.employeeId;
+        return el('div', { className: 'ballot-edit' },
+            el('p', { textContent: `Ballot ${e.n}: ranking ${e.ranking.join(' ')}. Arrived as ${e.sent.name}, ${idWords(e.sent.employeeId)}${e.copy > 1 ? ` (copy ${e.copy})` : ''}${arrived ? '. Corrected earlier.' : ''}` }),
+            el('div', { className: 'row' }, el('label', {}, 'Name', name), el('label', {}, 'Employee ID', id), el('label', {}, 'Count?', count)), only);
+    });
+    const refresh = () => {
+        const p = previewSet(set.entries);
+        preview.className = p.clashes.length || p.blank ? 'preview-line bad' : 'preview-line ok';
+        preview.textContent = p.blank ? 'A counted ballot needs a name.'
+            : p.clashes.length ? `Still the same: ${p.clashes.join(', ')}. Give each a different employee ID or name, or leave one out.`
+            : `After applying: ${p.labels.join(', ') || 'no ballot counted'}${p.left ? `; ${p.left} not counted` : ''}. Everyone listed can be told apart.`;
+    };
+    const draw = () => { rows.forEach((row, i) => {
+        const st = inputsOf(set.entries[i]), [name, id] = row.querySelectorAll('input');
+        name.value = st.name; id.value = st.id; row.querySelector('select').value = st.out ? 'no' : 'yes';
+    }); refresh(); };
+    const identical = set.entries.length > 1 && set.entries.every(e => e.ranking.join(' ') === set.entries[0].ranking.join(' '));
+    const apply = el('button', { type: 'button', className: 'primary', textContent: 'Apply to this set', onclick: () => {
+        const p = previewSet(set.entries);
+        if (p.blank) return message.textContent = 'A counted ballot needs a name.';
+        const changed = set.entries.filter(e => { const s = inputsOf(e); return squash(s.name) !== e.name || squash(s.id) !== e.employeeId || s.out === e.counted; });
+        if (!changed.length && !set.needsDecision) return message.textContent = 'Nothing to apply yet: change a name, an ID or the count setting first.';
+        if (!reason.value.trim()) { message.textContent = 'Write a short reason first. It is printed in the results, so everyone can see what was changed and why.'; reason.focus(); return; }
+        /* With no edits, applying confirms that the ballots as they stand are different people. */
+        for (const e of changed.length ? changed : set.entries.filter(e => e.counted)) {
+            const s = inputsOf(e);
+            if (s.out) recordChange('SET ASIDE', e, [`Reason: ${squash(reason.value)}`]);
+            else recordChange('CORRECTION', e, [`Count as name: ${squash(s.name)}`, `Count as employee ID: ${squash(s.id)}`, `Reason: ${squash(reason.value)}`]);
+        }
+        justApplied.add(set.id);
+        for (const e of set.entries) staged.delete(e.key);
+        applyChange();
+    } });
+    const once = identical ? el('button', { type: 'button', textContent: `Same ballot received ${set.entries.length} times: count it once`, onclick: () => {
+        set.entries.forEach((e, i) => { inputsOf(e).out = i > 0; });
+        if (!reason.value.trim()) reason.value = 'identical ballot received more than once';
+        draw();
+    } }) : '';
+    refresh();
+    return el('div', { className: 'set-body' },
+        ...set.hints.map(h => el('p', { textContent: h })),
+        ...rows,
+        el('label', {}, 'One reason for this set (required; printed in the results)', reason),
+        preview, el('div', { className: 'row' }, apply, once), message);
+}
+const justApplied = new Set();
+const setName = set => set.entries[0].sent.name;
+const outcome = e => e.blocked ? 'needs a decision' : e.counted ? `counted as ${e.label}` : 'not counted';
+
+/* The four stages, with where the manager is now. */
+function renderSteps(data, done) {
+    const { received, sets, ballots, unreadable, warnings } = data;
+    const needs = sets.filter(s => s.needsDecision), reconciled = sets.filter(s => s.done);
+    const stage = (title, status, state) => el('li', { className: state }, el('strong', { textContent: `${state === 'done' ? '\u2713 ' : ''}${title}` }), el('span', { textContent: status }));
+    const second = needs.length ? 'current' : 'done';
+    const third = needs.length || !ballots.length ? 'todo' : done ? 'done' : 'current';
+    $('steps').replaceChildren(
+        stage('1. Received', `${received.length} ballot${received.length === 1 ? '' : 's'} read${unreadable ? `, ${unreadable} could not be read` : ''}`, received.length ? 'done' : 'current'),
+        stage('2. Reconcile', needs.length ? `${needs.length} set${needs.length === 1 ? '' : 's'} need${needs.length === 1 ? 's' : ''} your decision`
+            : reconciled.length ? `${reconciled.length} set${reconciled.length === 1 ? '' : 's'} reconciled` : 'Nothing to reconcile', received.length ? second : 'todo'),
+        stage('3. Ready to match', needs.length ? 'After step 2' : ballots.length ? `${ballots.length} ballot${ballots.length === 1 ? '' : 's'} will be counted${warnings.length ? `; ${warnings.length} note${warnings.length === 1 ? '' : 's'} to read` : ''}` : 'No ballots yet', third),
+        stage('4. Results', done ? 'Below' : 'Not yet run', done ? 'current' : 'todo'));
+    show($('steps'), true);
+}
+
+/* A reconciled set stays visible as finished work, with what happened to each ballot. */
+function doneCard(set) {
+    const holder = el('div', {});
+    const summary = () => holder.replaceChildren(
+        el('p', { className: 'done-title', textContent: `\u2713 ${setName(set)}: ${set.entries.length} ballot${set.entries.length === 1 ? '' : 's'} reconciled${justApplied.has(set.id) ? ' (applied just now)' : ''}` }),
+        el('ul', { className: 'done-list' }, ...set.entries.map(e => el('li', { textContent:
+            `Ballot ${e.n} (${e.sent.name}, ${idWords(e.sent.employeeId)}, ranking ${e.ranking.join(' ')}): ${outcome(e)}${e.action ? `. Reason: ${e.action.reason || 'none given'}` : ''}` }))),
+        el('button', { type: 'button', textContent: 'Edit this set again', onclick: () => holder.replaceChildren(setEditor(set)) }));
+    summary();
+    return el('div', { className: 'done-card' }, holder);
+}
+function gridOf(received, sets) {
+    const inNeedy = new Set(sets.filter(s => s.needsDecision).flatMap(s => s.entries));
+    const rows = received.map(e => {
+        const cell = el('td', { textContent: outcome(e) + (e.action ? ` (changed by you)` : '') });
+        const edit = inNeedy.has(e) ? el('td', { textContent: 'Reconcile above' }) : el('td', {});
+        if (!inNeedy.has(e)) {
+            const box = el('tr', { className: 'edit-row hidden' }, el('td', { colSpan: 5 }));
+            const button = el('button', { type: 'button', textContent: 'Correct', onclick: () => {
+                if (box.classList.contains('hidden')) { box.firstChild.replaceChildren(setEditor({ id: 'one-' + e.key, entries: [e], hints: [], needsDecision: false })); }
+                box.classList.toggle('hidden');
+            } });
+            edit.append(button);
+            return [el('tr', {}, el('td', { textContent: e.n }), el('td', { textContent: `${e.sent.name} (${idWords(e.sent.employeeId)})` }), el('td', { textContent: e.ranking.join(' ') }), cell, edit), box];
+        }
+        return [el('tr', {}, el('td', { textContent: e.n }), el('td', { textContent: `${e.sent.name} (${idWords(e.sent.employeeId)})` }), el('td', { textContent: e.ranking.join(' ') }), cell, edit)];
+    }).flat();
+    return el('details', {}, el('summary', { textContent: `Every ballot read (${received.length}): what will happen to each` }),
+        el('p', { className: 'hint', textContent: 'Use Correct for a single ballot, for example one sent under the wrong name. To undo a change, delete its "MANAGER" block from the box above.' }),
+        el('div', { className: 'table-wrap' }, el('table', {}, el('thead', {}, el('tr', {}, ...['#', 'Arrived as', 'Ranking', 'Result', ''].map(textContent => el('th', { textContent })))), el('tbody', {}, ...rows))));
+}
 async function gather() {
     const setup = readSetup();
     if (!setup) {
         report($('ballotStatus'), 'warning', ['Fix the shift list first (step 1).']);
         return null;
     }
-    const { ballots, errors, conflicts } = await SM.parseBallots(setup, $('ballots').value);
-    const warnings = [...errors.map(e => 'Not counted. ' + e), ...SM.rosterCheck(setup, ballots)];
-    const counted = `${ballots.length} ballots accepted: ${ballots.map(b => b.name).join(', ') || 'none'}.`;
-    report($('ballotStatus'), warnings.length ? 'warning' : 'good', [counted, ...warnings]);
+    const { ballots, errors, conflicts, received, sets, changes, notices, hints } = await SM.parseBallots(setup, $('ballots').value);
+    const unreadableErrors = errors.filter(e => !conflicts.includes(e));
+    const roster = SM.rosterCheck(setup, ballots), warnings = [...unreadableErrors, ...roster];
+    const needs = sets.filter(s => s.needsDecision), reconciled = sets.filter(s => s.done), auto = sets.filter(s => s.auto);
+    const data = { setup, ballots, warnings, conflicts, changes, received, sets, unreadable: unreadableErrors.filter(e => !/^No ballots found/.test(e)).length,
+        key: JSON.stringify([warnings, ballots.map(b => b.label + b.ranking.join(''))]) };
+    renderSteps(data, matched);
+    const panels = [];
+    /* 1. Received: only what could not be read, with what to do about it. */
+    if (unreadableErrors.length || hints.length) panels.push(el('div', { className: 'warning panel-block' },
+        el('h4', { textContent: 'Received: some ballots could not be read' }), ...unreadableErrors.map(textContent => el('p', { textContent })),
+        ...hints.map(h => el('p', { className: 'hint', textContent: 'Hint: ' + h }))));
+    /* 2. Reconcile. */
+    if (needs.length) panels.push(el('div', { className: 'panel-block reconcile' },
+        el('h4', { textContent: `Reconcile: ${needs.length} set${needs.length === 1 ? '' : 's'} of ballots need your decision` }),
+        el('p', { className: 'hint', textContent: 'Fix the whole set, then apply it once. Names, IDs and the count setting are only saved when you press Apply. Every change is printed in the group results and the audit report.' }),
+        ...needs.map(set => el('div', { className: 'warning set-card' }, el('h5', { textContent: `${setName(set)}: ${set.entries.length} ballots` }), setEditor(set)))));
+    if (reconciled.length || auto.length || notices.length) panels.push(el('div', { className: 'panel-block' },
+        el('h4', { textContent: needs.length ? 'Already reconciled' : 'Reconcile: done' }),
+        ...reconciled.map(doneCard),
+        ...auto.map(s => el('p', { className: 'done-title', textContent: `\u2713 ${s.entries.length} people named ${setName(s)} are told apart by employee ID.` })),
+        ...notices.filter(n => !/are named/.test(n)).map(textContent => el('p', { className: 'hint', textContent }))));
+    /* 3. Ready to match. */
+    if (!needs.length && ballots.length) panels.push(el('div', { className: roster.length ? 'warning panel-block' : 'good panel-block' },
+        el('h4', { textContent: `Ready to match: ${ballots.length} ballot${ballots.length === 1 ? '' : 's'} will be counted` }),
+        el('p', { textContent: ballots.map(b => b.label).join(', ') + '.' }),
+        ...(roster.length ? ['Read these before you run:', ...roster] : []).map(textContent => el('p', { textContent }))));
+    panels.push(gridOf(received, sets));
+    $('ballotStatus').replaceChildren(...panels);
     show($('ackRow'), warnings.length > 0);
-    return { setup, ballots, warnings, conflicts, key: JSON.stringify([warnings, ballots.map(b => b.code)]) };
+    justApplied.clear();
+    lastData = data;
+    return data;
 }
 $('ballots').addEventListener('input', () => stale(false));
 $('checkBallots').addEventListener('click', async () => { current = await gather(); $('ack').checked = false; });
@@ -1242,7 +1564,7 @@ $('run').addEventListener('click', async () => {
     const acknowledged = $('ack').checked && current;
     const data = await gather();
     if (!data) return;
-    if (data.conflicts.length) return report($('runStatus'), 'warning', ['Someone has more than one ballot. Delete the extra ones above, then run again.']);
+    if (data.conflicts.length) return report($('runStatus'), 'warning', ['Step 2 is not finished: some sets of ballots still need your decision (see above). Reconcile them, or ask for new ballots, then run again.']);
     if (!data.ballots.length) return report($('runStatus'), 'warning', ['There are no accepted ballots to match.']);
     if (data.warnings.length && !(acknowledged && current.key === data.key)) {
         current = data;
@@ -1252,7 +1574,7 @@ $('run').addEventListener('click', async () => {
     report($('runStatus'), 'hint', ['Matching...']);
     await new Promise(r => setTimeout(r, 30));
     let result;
-    try { result = await SM.run(data.setup, data.ballots); }
+    try { result = await SM.run(data.setup, data.ballots, data.changes); }
     catch (error) { return report($('runStatus'), 'warning', [error.message]); }
     $('runStatus').replaceChildren();
     outputs = { ...data, result };
@@ -1264,6 +1586,8 @@ $('run').addEventListener('click', async () => {
         return el('details', {}, el('summary', { textContent: m.name }), el('pre', { textContent: m.text }), button);
     }));
     show($('results'), true);
+    matched = true;
+    renderSteps(data, true);
     unsaved = true;
 });
 $('dlAudit').addEventListener('click', () => download('shift-bid-audit.txt', $('auditText').value));
@@ -1530,9 +1854,9 @@ $('dlBallot').addEventListener('click', () => download('my-shift-ballot.txt', $(
 /* ─── Check ─── */
 $('doCheck').addEventListener('click', async () => {
     const outcome = await SM.check($('checkResults').value, $('checkBallot').value);
-    if (!outcome.ok) return report($('checkStatus'), 'warning', ['Something is wrong. Raise this with your manager or auditor.', ...outcome.problems]);
+    if (!outcome.ok) return report($('checkStatus'), 'warning', ['These results do not check out.', ...outcome.problems, 'Show this to your manager.']);
     report($('checkStatus'), 'good', ['The results recalculate correctly, and your ranking was counted as you made it.',
-        `Ballots counted: ${outcome.count}. Does that match the number of people bidding?`,
+        `People counted: ${outcome.count}. Does that match the number of people bidding?`, ...outcome.notes,
         `Result code: ${outcome.code}. It should be the same for everyone.`]);
 });
 

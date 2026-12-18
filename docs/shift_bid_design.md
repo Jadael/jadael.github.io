@@ -67,8 +67,8 @@ A ballot is readable text: bid ID, name, numbered shift list, and a short finger
 ## 5. Verification (decided)
 
 - The manager saves the full setup (including roster) as text. Links carry only what an employee needs to rank.
-- Employees type their name (and ID if asked). The ballot gets a random check word, so nobody can guess a name from its code.
-- Each employee keeps their ballot. Group results list every ballot by code with its ranking, no names.
+- Employees type their name (and ID if asked). A ballot is plain text: bid, name, ID, ranking. No codes or check words.
+- Group results lead with who got what and who is on each shift, by name. Rankings, the draw number and totals sit below a marked "details for checking" line. Real security comes from where and how the team shares these messages, not from the app.
 - **Employee check:** paste the group results and your own ballot. The app confirms your ranking is unchanged and reruns the whole matching.
 - Everyone compares one result code, so different people can't be sent different results.
 - Audit report: cost table and "price" numbers that show no lower total exists, checkable in a spreadsheet.
@@ -95,3 +95,33 @@ Open, needing a decision:
   cost that any later change to the list voids ballots already sent.
 - The draw cannot be predicted by employees, but a manager who adds or alters ballots can re-roll it.
 - A reload loses an unsent ranking (nothing is stored by design); a "leave page?" prompt would help.
+
+## Shared names, wrong names, repeats (2026-12-18)
+
+Name twins are normal in a call center, so a shared name is not an error. Each ballot gets a label in the results:
+the name, plus the employee ID when people share a name. The app only stops when it cannot tell ballots apart.
+
+- Same name, every ballot has a different ID: counted as different people, labelled with their IDs.
+- Same name, blank or repeated IDs, or a mix: the manager sees a callout with hints for that situation (name twins,
+  same person re-sent, ID typo, and so on) and an editor for each ballot. They can correct the name and ID from their
+  own records, leave a ballot out, keep only one, or confirm that people are different. A reason is required.
+- Any ballot can be edited from "All ballots received", for wrong-name and ID-typo cases that nothing else flags.
+- Changes are plain `--- MANAGER CORRECTION ---` and `--- MANAGER SET ASIDE ---` blocks in the ballots box, so they
+  are saved with the work. A ballot is identified by what it said when it arrived (name, ID, ranking, copy number).
+- Every change is printed under "CHANGES THE MANAGER MADE TO BALLOTS" in the group results and in the audit report.
+  Employees running Check results are told if their ballot was corrected or not counted, and why.
+- Hints say when to ask for a new ballot (unreadable, older shift list) and when to send a fresh invitation to
+  everyone (most ballots come from an older version of the shift list).
+
+### Workflow (2026-12-18)
+
+The manager sees four stages with where they are now: Received, Reconcile, Ready to match, Results. Ballots that
+belong together (same name as sent, or the same name now) form a *set*. A set that needs a decision is edited as a
+whole: every name, ID and count setting is held in the page until one Apply, with one reason, and a live preview of
+what the results will call each ballot. Nothing is saved by a partial edit. A reconciled set stays on screen as a
+finished item (what happened to each ballot and why) with "Edit this set again". "Every ballot read" is a read-only
+table with a Correct button for single ballots; it never repeats the set editor for sets already being handled.
+
+Names and IDs: every place that names a person (group results, per-person messages, audit report, proof CSV, the
+manager's lists) uses "Name (ID 1042)" when the person has an ID, and just the name when they do not. Employee IDs are
+not treated as secret. Only the invitation, which never contains people, leaves them out.

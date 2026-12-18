@@ -29,7 +29,7 @@ function setupFrom(text = SETUP) {
     return setup;
 }
 async function ballotsFor(setup, people) {
-    return Promise.all(people.map(([name, ranking], i) => SM.makeBallot(setup, { name, ranking: ranking.split(' '), word: 'w' + i })));
+    return Promise.all(people.map(([name, ranking]) => SM.makeBallot(setup, { name, ranking: ranking.split(' ') })));
 }
 
 test('normalised text reads back the same', () => {
@@ -51,14 +51,14 @@ test('employee text never contains the roster or order', () => {
     assert.ok(!/Priya|Sam\b|ROSTER|^ORDER:/m.test(SM.publicText(setup)));
 });
 
-test('ballots survive email quoting, and tampering is caught', async () => {
+test('ballots survive email quoting, and an out-of-date ballot is explained', async () => {
     const setup = setupFrom();
     const [b] = await ballotsFor(setup, [['Ana', 'A B C']]);
     const quoted = 'Hi boss,\n' + b.text.split('\n').map(l => '> ' + l).join('\r\n') + '\nthanks';
     assert.strictEqual((await SM.parseBallots(setup, quoted)).ballots.length, 1);
-    const edited = await SM.parseBallots(setup, b.text.replace('A B C', 'C B A'));
-    assert.strictEqual(edited.ballots.length, 0);
-    assert.match(edited.errors[0], /changed/);
+    const old = await SM.parseBallots(setup, b.text.replace(/Bid: .*/, 'Bid: AAAA-AAAA-AAAA-AAAA'));
+    assert.strictEqual(old.ballots.length, 0);
+    assert.match(old.errors[0], /different version of the shift list/);
 });
 
 test('matching is optimal, with a price proof, against brute force', () => {
@@ -69,7 +69,7 @@ test('matching is optimal, with a price proof, against brute force', () => {
         const shifts = ids.map(id => ({ id, count: 1 + rand(2), priority: 1 + rand(3) }));
         const entries = Array.from({ length: 1 + rand(6) }, (_, i) => {
             const pool = [...ids];
-            return { code: 'p' + i, ranking: ids.map(() => pool.splice(rand(pool.length), 1)[0]) };
+            return { name: 'p' + i, ranking: ids.map(() => pool.splice(rand(pool.length), 1)[0]) };
         });
         if (entries.length > shifts.reduce((t, s) => t + s.count, 0)) continue;
         for (const tie of ['lottery', 'spread']) {
@@ -108,21 +108,23 @@ test('results check out, and edits by the manager are detected', async () => {
         const setup = setupFrom(`TIE RULE: ${tie}\n${SETUP}\nORDER:\nCy\nBo\nAna\n`);
         const ballots = await ballotsFor(setup, [['Ana', 'A B C'], ['Bo', 'A B C'], ['Cy', 'A C B']]);
         const result = await SM.run(setup, ballots);
-        assert.ok(!/Ana|\bBo\b|\bCy\b/.test(result.text), 'no names in group results');
+        const [top] = result.text.split('--- DETAILS');
+        assert.match(top, /WHO GOT WHAT\nAna: [ABC]\b.* \(choice \d\)/, 'the answers come first, with names');
+        assert.match(top, /WHO IS ON EACH SHIFT\nA "Early": /);
         const good = await SM.check('FYI\n' + result.text, ballots[0].text);
         assert.deepStrictEqual(good.problems, [], tie);
 
-        const row = result.text.split('\n').find(l => l.startsWith(ballots[0].code));
+        const row = result.text.split('\n').find(l => l.startsWith('Ana |'));
         const forged = await SM.check(result.text.replace(row, row.replace('| A B C |', '| C B A |')), ballots[0].text);
         assert.ok(!forged.ok);
 
-        // Manager reruns honestly on an altered ranking but keeps Ana's code: recalculation passes, her ranking does not.
+        // Manager reruns honestly on an altered ranking but still lists Ana: recalculation passes, her ranking does not match her ballot.
         const swapped = [{ ...ballots[0], ranking: ['C', 'B', 'A'] }, ballots[1], ballots[2]];
         const rigged = await SM.check((await SM.run(setup, swapped)).text, ballots[0].text);
-        assert.deepStrictEqual(rigged.problems, ['Your ranking was changed.']);
+        assert.match(rigged.problems.join(), /ranking listed for Ana \(C B A\) is different from your ballot \(A B C\)/);
 
         const without = await SM.check((await SM.run(setupFrom(`TIE RULE: ${tie}\n${SETUP}\nORDER:\nCy\nBo\n`), ballots.slice(1))).text, ballots[0].text);
-        assert.deepStrictEqual(without.problems, ['Your ballot is not in these results.']);
+        assert.deepStrictEqual(without.problems, ['Ana is not listed in these results.']);
     }
 });
 
@@ -146,7 +148,7 @@ test('more people than openings needs a stated rule', async () => {
 test('200 people finishes quickly', () => {
     const ids = Array.from({ length: 10 }, (_, i) => 'S' + i);
     const shifts = ids.map(id => ({ id, count: 20, priority: 1 }));
-    const entries = Array.from({ length: 200 }, (_, i) => ({ code: 'p' + i, ranking: ids.map((_, k) => ids[(k + (i % 3)) % 10]) }));
+    const entries = Array.from({ length: 200 }, (_, i) => ({ name: 'p' + i, ranking: ids.map((_, k) => ids[(k + (i % 3)) % 10]) }));
     const started = Date.now();
     SM.solve({ shifts, tie: 'lottery' }, entries);
     console.log(`200 people: ${Date.now() - started} ms`);
@@ -249,24 +251,13 @@ test('out-of-range numbers, impossible dates and huge input are refused', () => 
     }
 });
 
-test('smart punctuation in a name does not make a ballot look altered; wrapped rankings are read', async () => {
+test('smart punctuation in a name is tidied; wrapped rankings are read', async () => {
     const setup = setupFrom(SMALL);
     for (const name of ['Robert “Bob” Smith', 'Jean–Luc', 'O’Neil']) {
         const ballot = await ballotFor(setup, name);
         const got = await SM.parseBallots(setup, ballot.text.replace('A B', 'A\nB'));
         assert.deepStrictEqual([got.errors, got.ballots.length], [[], 1], name);
     }
-});
-
-test('one person with two different ballots: neither counts, whichever came first', async () => {
-    const setup = setupFrom(SMALL);
-    const real = await ballotFor(setup, 'Ann', '7'), fake = await ballotFor(setup, 'ann\u200b', '7', ['B', 'A']);
-    for (const paste of [[real, fake], [fake, real]]) {
-        const got = await SM.parseBallots(setup, paste.map(b => b.text).join('\n'));
-        assert.deepStrictEqual([got.ballots.length, got.conflicts.length], [0, 1]);
-    }
-    assert.strictEqual((await SM.parseBallots(setup, real.text + '\n' + real.text)).ballots.length, 1);
-    assert.match(SM.rosterCheck(setup, [real, await ballotFor(setup, 'Ann')]).join(), /Two ballots are named/);
 });
 
 test('rosters pasted from a spreadsheet, "Last, First, ID", and people called Shift', async () => {
@@ -287,7 +278,7 @@ test('check: a fake result code above the results is ignored, and a quoted invit
 
 test('extra openings do not slow the match or change the answer', () => {
     const setup = setupFrom('TIMEZONE: UTC\nSHIFT A x500\n Mon 9a-5p\nSHIFT B x500\n Tue 9a-5p');
-    const result = SM.solve(setup, [{ code: 'p', ranking: ['B', 'A'] }, { code: 'q', ranking: ['B', 'A'] }]);
+    const result = SM.solve(setup, [{ name: 'p', ranking: ['B', 'A'] }, { name: 'q', ranking: ['B', 'A'] }]);
     assert.deepStrictEqual([result.total, result.proof.columns.length, result.empty.map(e => e.openings)], [2, 4, [500, 498]]);
 });
 
@@ -296,4 +287,131 @@ test('an oversized link is refused; spreadsheet formulas are defused after semic
     await assert.rejects(SM.decodeLink('v1.' + zlib.deflateRawSync(Buffer.alloc(5e6, 32)).toString('base64url')));
     const setup = setupFrom(SMALL), ballots = [await ballotFor(setup, 'x;=1+1')];
     assert.match(SM.assignmentsCsv(setup, ballots, await SM.run(setup, ballots)), /"x;'=1\+1"/);
+});
+
+test('hand-edited rankings: forgiving forms are read, and anything else says what is wrong', async () => {
+    const setup = setupFrom(SMALL + 'SHIFT C\n Wed 9a-5p\n');
+    const b = await ballotFor(setup, 'Ann', '', ['A', 'B', 'C']);
+    for (const edit of ['C B A', 'CBA', 'c, b, a', 'C>B>A']) {
+        const got = await SM.parseBallots(setup, b.text.replace('A B C', edit));
+        assert.deepStrictEqual([got.errors, got.ballots[0].ranking.join('')], [[], 'CBA'], edit);
+    }
+    const bad = await SM.parseBallots(setup, b.text.replace('A B C', 'A A D'));
+    assert.match(bad.errors[0], /says "A A D".*Missing: B C\. Not a shift: D\. Listed twice: A\./);
+    assert.match((await SM.parseBallots(setup, b.text.replace('Ranking (best first)', 'Rank'))).errors[0], /no "Ranking \(best first\):" line/);
+});
+
+const block = (kind, sent, lines) => `--- MANAGER ${kind} ---\nName: ${sent.name}\nEmployee ID: ${sent.id || ''}\nRanking (best first): ${sent.ranking}\n${lines.join('\n')}\n--- END ---`;
+
+test('name twins: told apart by ID automatically; without IDs the manager is asked, with hints', async () => {
+    const setup = setupFrom(SMALL);
+    const a = await ballotFor(setup, 'Ann Lee', '1001'), b = await ballotFor(setup, 'ann lee', '1002', ['B', 'A']);
+    const twins = await SM.parseBallots(setup, a.text + b.text);
+    assert.deepStrictEqual([twins.attention.length, twins.ballots.map(x => x.label)], [0, ['Ann Lee (ID 1001)', 'ann lee (ID 1002)']]);
+    const result = await SM.run(setup, twins.ballots);
+    assert.match(result.text, /^Ann Lee \(ID 1001\) \| A B \|/m);
+    assert.deepStrictEqual((await SM.check(result.text, a.text)).problems, []);
+
+    const plain = [await ballotFor(setup, 'Ann Lee'), await ballotFor(setup, 'Ann Lee', '', ['B', 'A']), await ballotFor(setup, 'Bo')];
+    const open = await SM.parseBallots(setup, plain.map(x => x.text).join('\n'));
+    assert.deepStrictEqual([open.ballots.map(x => x.name), open.attention.map(x => x.kind), open.attention[0].entries.length], [['Bo'], ['twins'], 2]);
+    assert.match(open.attention[0].hint, /Name twins are common.*send their ballot again with their ID/);
+    assert.match(open.conflicts[0], /2 ballots with the name Ann Lee/);
+    const mixed = await SM.parseBallots(setup, (await ballotFor(setup, 'Ann Lee', '7')).text + plain[1].text);
+    assert.deepStrictEqual([mixed.attention[0].kind, mixed.attention[0].canConfirm], ['mixed', true]);
+    const confirmed = await SM.parseBallots(setup, (await ballotFor(setup, 'Ann Lee', '7')).text + plain[1].text + block('CORRECTION', { name: 'Ann Lee', ranking: 'A B', id: '7' }, ['Count as name: Ann Lee', 'Count as employee ID: 7', 'Reason: different people']));
+    assert.deepStrictEqual([confirmed.attention.length, confirmed.ballots.map(x => x.label)], [0, ['Ann Lee (ID 7)', 'Ann Lee']]);
+    const sameId = await SM.parseBallots(setup, (await ballotFor(setup, 'Ann Lee', '7')).text + (await ballotFor(setup, 'Ann Lee', '7', ['B', 'A'])).text);
+    assert.strictEqual(sameId.attention[0].kind, 'same-id');
+    const same = await SM.parseBallots(setup, plain[0].text + plain[0].text);
+    assert.deepStrictEqual([same.attention[0].kind, same.attention[0].entries.map(e => e.copy)], ['identical', [1, 2]]);
+});
+
+test('the manager corrects names and IDs, or leaves ballots out; every change is printed and checkable', async () => {
+    const setup = setupFrom(SMALL + 'SHIFT C\n Wed 9a-5p\n');
+    const one = await ballotFor(setup, 'Ann Lee', '', ['A', 'B', 'C']), two = await ballotFor(setup, 'Ann Lee', '', ['B', 'A', 'C']), bo = await ballotFor(setup, 'Bo', '', ['A', 'B', 'C']);
+    const pasted = [one, two, bo].map(x => x.text).join('\n');
+    const sentTwo = { name: 'Ann Lee', ranking: 'B A C' };
+
+    // Paper trail says the second Ann Lee is a different person, ID 1042: correct her ID, both ballots count.
+    const fixed = await SM.parseBallots(setup, pasted + '\n' + block('CORRECTION', sentTwo, ['Count as name: Ann Lee', 'Count as employee ID: 1042', 'Reason: the sales Ann; confirmed by phone']));
+    assert.deepStrictEqual([fixed.attention.length, fixed.ballots.map(x => x.label)], [0, ['Ann Lee', 'Ann Lee (ID 1042)', 'Bo']]);
+    assert.match(fixed.changes[0], /^Ballot from Ann Lee \(no ID\), ranking B A C: counted as "Ann Lee \(ID 1042\)" \(name Ann Lee, ID 1042\)\. Reason: the sales Ann/);
+    const result = await SM.run(setup, fixed.ballots, fixed.changes);
+    assert.match(result.text.split('--- DETAILS')[0], /CHANGES THE MANAGER MADE TO BALLOTS\n- Ballot from Ann Lee \(no ID\), ranking B A C: counted as/);
+    assert.match(SM.auditReport(setup, fixed.ballots, result), /== 2b\. Changes the manager made to ballots ==\n- Ballot from Ann Lee/);
+    // The corrected person's own check finds her ballot and says what happened.
+    const mine = await SM.check(result.text, two.text);
+    assert.deepStrictEqual([mine.problems, mine.notes.length], [[], 1]);
+    assert.match(mine.notes[0], /corrected the name or ID.*Ann Lee \(ID 1042\)/);
+
+    // Or: the first one was a re-send, so leave it out. The other Ann's check explains why her ranking is not the one listed.
+    const aside = await SM.parseBallots(setup, pasted + '\n' + block('SET ASIDE', { name: 'Ann Lee', ranking: 'A B C' }, ['Reason: she re-sent']));
+    assert.strictEqual(aside.attention.length, 0);
+    assert.deepStrictEqual(aside.ballots.map(x => x.name), ['Ann Lee', 'Bo']);
+    assert.strictEqual(aside.ballots[0].ranking.join(''), 'BAC');
+    const asideResult = await SM.run(setup, aside.ballots, aside.changes);
+    const skipped = await SM.check(asideResult.text, one.text);
+    assert.match(skipped.problems.join(' | '), /The results say this ballot was not counted: Ballot from Ann Lee \(no ID\), ranking A B C: not counted\. Reason: she re-sent/);
+
+    // Identical copies: one is counted once, and a later change can be undone by counting it again.
+    const dup = [bo, bo].map(x => x.text).join('\n');
+    const once = await SM.parseBallots(setup, dup + '\n' + block('SET ASIDE', { name: 'Bo', ranking: 'A B C' }, ['Copy: 2', 'Reason: identical ballot received more than once']));
+    assert.deepStrictEqual([once.attention.length, once.ballots.length], [0, 1]);
+    assert.match(once.changes[0], /ranking A B C, copy 2: not counted/);
+    const again = await SM.parseBallots(setup, dup + '\n' + block('SET ASIDE', { name: 'Bo', ranking: 'A B C' }, ['Copy: 2', 'Reason: x']) + '\n' + block('CORRECTION', { name: 'Bo', ranking: 'A B C' }, ['Copy: 2', 'Count as name: Bo', 'Count as employee ID:', 'Reason: counted again']));
+    assert.strictEqual(again.attention[0].kind, 'identical');
+
+    // A change that no longer matches anything is reported, not silently applied.
+    const stale = await SM.parseBallots(setup, bo.text + block('SET ASIDE', { name: 'Zed', ranking: 'A B C' }, ['Reason: x']));
+    assert.match(stale.notices[0], /from Zed no longer matches any ballot/);
+});
+
+test('hints: older versions of the shift list, and unreadable ballots', async () => {
+    const setup = setupFrom(SMALL), other = setupFrom(SMALL.replace('SHIFT B', 'SHIFT B "Renamed"'));
+    const good = await ballotFor(setup, 'Bo'), old = await ballotFor(other, 'Cy');
+    const some = await SM.parseBallots(setup, [good, good, good, old].map(x => x.text).join('\n'));
+    assert.match(some.hints.join(' '), /1 ballot was made from an older version.*rank again from the latest link/);
+    const most = await SM.parseBallots(setup, old.text + (await ballotFor(other, 'Di')).text + good.text);
+    assert.match(most.hints.join(' '), /Send a new invitation to everyone/);
+    assert.match((await SM.parseBallots(setup, good.text.replace('A B', '3 2'))).hints.join(' '), /send it again straight from the app/);
+    const roster = setupFrom(SMALL + 'ROSTER:\nBo | 7\nCy | 8');
+    assert.match(SM.rosterCheck(roster, [await ballotFor(roster, 'Bob', '7')]).join(' '), /correct it below/);
+});
+
+test('sets: a set stays one set while it is edited, and is marked done only when nothing is left to decide', async () => {
+    const setup = setupFrom(SMALL);
+    const anns = [await ballotFor(setup, 'Ann', '', ['A', 'B']), await ballotFor(setup, 'Ann', '', ['B', 'A'])];
+    const bo = await ballotFor(setup, 'Bo'), pasted = [...anns, bo].map(x => x.text).join('\n');
+    const open = await SM.parseBallots(setup, pasted);
+    assert.deepStrictEqual(open.sets.map(s => [s.needsDecision, s.done, s.entries.length]), [[true, false, 2]]);
+    // Only one of the two gets an ID: the set is still one set, and it is not done.
+    const half = await SM.parseBallots(setup, pasted + '\n' + block('CORRECTION', { name: 'Ann', ranking: 'A B' }, ['Count as name: Ann', 'Count as employee ID: 1', 'Reason: x']));
+    assert.deepStrictEqual([half.sets.length, half.sets[0].entries.length], [1, 2]);
+    // Both corrected: done, and the ballots read table still lists both.
+    const both = await SM.parseBallots(setup, pasted + '\n' + block('CORRECTION', { name: 'Ann', ranking: 'A B' }, ['Count as name: Ann', 'Count as employee ID: 1', 'Reason: x'])
+        + '\n' + block('CORRECTION', { name: 'Ann', ranking: 'B A' }, ['Count as name: Ann', 'Count as employee ID: 2', 'Reason: x']));
+    assert.deepStrictEqual([both.sets[0].done, both.sets[0].needsDecision, both.received.length], [true, false, 3]);
+    // People told apart by ID with no edits are an automatic set, not one that needs anything.
+    const auto = await SM.parseBallots(setup, (await ballotFor(setup, 'Cy', '1')).text + (await ballotFor(setup, 'Cy', '2')).text);
+    assert.deepStrictEqual([auto.sets[0].auto, auto.sets[0].needsDecision], [true, false]);
+});
+
+test('names and IDs appear together in the results, messages, audit and CSVs, never in the invitation', async () => {
+    const setup = setupFrom(SMALL + 'ROSTER:\nAnn Lee | 1042 | ann@x.com\nBo Chen | 2001');
+    const ballots = [await ballotFor(setup, 'Ann Lee', '1042'), await ballotFor(setup, 'Bo Chen', '2001', ['B', 'A']), await ballotFor(setup, 'Cy Diaz')]
+        .map(b => b);
+    const result = await SM.run(setup, (await SM.parseBallots(setup, ballots.map(b => b.text).join('\n'))).ballots.slice(0, 2));
+    const top = result.text.split('--- DETAILS')[0];
+    assert.match(top, /^Ann Lee \(ID 1042\): [AB]\b/m);
+    assert.match(top, /^[AB]\b.*: .*Bo Chen \(ID 2001\)|: Bo Chen \(ID 2001\)/m);
+    assert.match(result.text, /^Ann Lee \(ID 1042\) \| A B \| /m);
+    const kept = (await SM.parseBallots(setup, ballots.map(b => b.text).join('\n'))).ballots;
+    const full = await SM.run(setup, kept.slice(0, 2));
+    assert.match(SM.messages(setup, kept.slice(0, 2), full)[0].text, /Hi Ann Lee,[\s\S]*Counted as: Ann Lee \(ID 1042\)/);
+    assert.match(SM.auditReport(setup, kept.slice(0, 2), full), /Ann Lee \(ID 1042\): shift/);
+    assert.match(SM.proofCsv(kept.slice(0, 2), full), /Ann Lee \(ID 1042\)|Bo Chen \(ID 2001\)/);
+    assert.match(SM.assignmentsCsv(setup, kept.slice(0, 2), full), /Ann Lee,1042,ann@x\.com/);
+    assert.deepStrictEqual((await SM.check(full.text, ballots[0].text)).problems, []);
+    assert.ok(!/Ann|Bo|1042|2001/.test(SM.publicText(setup)), 'invitation text has no people');
 });
