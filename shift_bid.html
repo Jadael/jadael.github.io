@@ -1,0 +1,1556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-s2sSHfwespe1FnNl8q1gUsRPYKmPAZEQQSAi1zdjZMk=' 'sha256-d0xxMXZR+jYZWIY2MyFcYcwGOtRRUX/vvl8l1yPkn58='; style-src 'sha256-r/R9fmpsp68NSmSSyfPs2XHrAdVfM030O6m6sHJ92qU='; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Shift Match | Internet Witch</title>
+<meta name="description" content="Rank-your-preferences shift bidding that runs in your browser and sends nothing.">
+<link rel="icon" href="data:,">
+<style>
+/* Colours and type copied from the site's style.css, so this file stays self-contained. */
+:root { --deep:#0a0508; --panel:#1a0d12; --brass:#b8860b; --brass-light:#daa520; --brass-dark:#8b6914; --accent:#bb77d6;
+    --accent-dim:#6b3a7d; --text:#d4c4a8; --dim:#a89878; --bright:#f0e6d0; --warn:#ff5d3a;
+    --display:'IM Fell English', Georgia, serif; --body:'JetBrains Mono', 'Courier New', monospace; }
+* { box-sizing:border-box; margin:0; padding:0; }
+body { background:var(--deep); color:var(--text); font:0.9rem/1.75 var(--body); padding:1.25rem 0.75rem 3rem; }
+main { max-width:860px; margin:0 auto; display:flex; flex-direction:column; gap:1.75rem; }
+h1, h2, h3 { font-family:var(--display); font-weight:normal; color:var(--bright); line-height:1.3; }
+h1 { font-size:2.2rem; } h2 { font-size:1.6rem; } h3 { font-size:1.3rem; }
+.panel > h3, #bid > h3, #results > h3 { margin-top:1.25rem; }
+#tab-manager > h3, #results > h3 { border-top:1px solid var(--brass-dark); padding-top:1.75rem; }
+p, li { max-width:68ch; }
+li + li { margin-top:0.5rem; }
+a { color:var(--accent); }
+.panel { background:var(--panel); border:2px solid var(--brass); border-radius:4px; padding:clamp(1.25rem, 5vw, 2.5rem); display:flex; flex-direction:column; gap:1.25rem; }
+#bid, #noBid, #results, #inviteOut, #ballotOut, #addShift { display:flex; flex-direction:column; gap:1.25rem; }
+#addShift { padding-top:1rem; }
+#setupStatus { display:flex; flex-direction:column; gap:1.25rem; }
+#pauseRows { display:flex; flex-direction:column; gap:1rem; }
+#pauseRows:empty { display:none; }
+.hidden { display:none !important; }
+.row { display:flex; flex-wrap:wrap; gap:1rem; align-items:end; }
+.hint { font-size:0.8rem; color:var(--dim); }
+.trust { font-size:0.8rem; color:var(--dim); }
+.trust strong { color:var(--bright); }
+header nav.row { border-top:1px solid var(--brass-dark); padding-top:1.25rem; gap:0.6rem; }
+nav button { padding:0.55rem 0.85rem; }
+button.link { border:0; padding:0; color:var(--accent); text-decoration:underline; }
+.warning { border:1px solid var(--warn); border-radius:4px; padding:0.9rem 1.1rem; background:rgba(255,93,58,0.1); }
+.good { border:1px solid #6fbf73; border-radius:4px; padding:0.9rem 1.1rem; }
+ul, ol { padding-left:1.4rem; }
+label { display:flex; flex-direction:column; gap:0.4rem; font-size:0.85rem; }
+label.inline { flex-direction:row; align-items:center; gap:0.4rem; }
+input, select, textarea { font:inherit; color:var(--bright); background:var(--deep); border:1px solid var(--brass-dark); border-radius:4px; padding:0.55rem 0.7rem; }
+input[type=checkbox] { accent-color:var(--brass-light); }
+textarea { width:100%; min-height:9rem; resize:vertical; font-size:0.8rem; }
+textarea.tall { min-height:18rem; }
+pre { white-space:pre-wrap; overflow-wrap:anywhere; font:0.8rem/1.5 var(--body); }
+button, .button { font:inherit; font-size:0.8rem; color:var(--bright); background:transparent; border:1px solid var(--brass-dark); border-radius:4px; padding:0.55rem 1rem; cursor:pointer; text-decoration:none; }
+button:hover:not(:disabled) { border-color:var(--brass-light); }
+button:disabled { opacity:0.35; cursor:default; }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+button.primary, button[aria-current=true] { background:var(--brass); border-color:var(--brass-light); color:var(--deep); font-weight:700; }
+summary { cursor:pointer; color:var(--bright); }
+.ranklist { list-style:none; padding:0; display:flex; flex-direction:column; gap:1.5rem; }
+.ranklist li.card, .preview { max-width:none; margin:0; border:1px solid var(--brass-dark); border-left:4px solid var(--accent-dim); border-radius:6px; padding:clamp(0.75rem, 3.5vw, 1.25rem); display:flex; flex-direction:column; gap:1.1rem; }
+.preview.flagged { border-color:var(--warn); border-left-color:var(--warn); }
+.zone-tag { align-self:flex-start; font-size:0.8rem; font-weight:700; border-radius:4px; padding:0.25rem 0.7rem; color:var(--deep); background:var(--brass-light); }
+.zone-tag.mine { background:var(--accent); }
+.zone-pick { display:flex; flex-wrap:wrap; gap:0; border:2px solid var(--brass); border-radius:6px; overflow:hidden; max-width:36rem; }
+.zone-pick button { flex:1 1 14rem; border:0; border-radius:0; padding:0.75rem 1.1rem; text-align:left; }
+.zone-pick button small { display:block; font-size:0.75rem; opacity:0.85; }
+.zone-pick button[aria-pressed=true] { background:var(--brass-light); color:var(--deep); font-weight:700; }
+.zone-pick button.mine[aria-pressed=true] { background:var(--accent); }
+.card.mine .week li.on { border-color:var(--accent); background:#2a1533; }
+.bar-label { font-size:0.8rem; color:var(--dim); }
+.bar-box { padding:0 0.25rem; }
+.bar { position:relative; height:1.6rem; margin:0.25rem 0; }
+.bar span { position:absolute; top:0; bottom:0; }
+.bar .hours { background:#2d1810; border:1px solid var(--brass); border-radius:3px; }
+.bar .lunch { background:var(--accent); }
+.bar .break { background:var(--brass-light); }
+.bar .bad { background:var(--warn); opacity:0.8; outline:1px solid var(--bright); }
+.bar-ends { display:flex; justify-content:space-between; font-size:0.7rem; color:var(--dim); }
+.key { font-size:0.75rem; color:var(--dim); }
+.sample { display:flex; flex-direction:column; gap:1rem; border:2px dashed var(--accent-dim); border-radius:6px; padding:clamp(0.75rem, 3.5vw, 1.25rem); }
+.sample > button { align-self:flex-start; }
+.card-head { display:flex; gap:1rem; align-items:center; }
+.card-head > div { flex:1; min-width:0; }
+.place { width:3.2rem; text-align:center; font-family:var(--display); font-size:1.5rem; color:var(--brass-light); }
+.week { list-style:none; padding:0; display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); gap:4px; }
+.week li { margin:0; padding:0.5rem 0.1rem; border:1px dashed #4a2820; border-radius:4px; display:flex; flex-direction:column; align-items:center; text-align:center; font-size:0.75rem; line-height:1.5; color:var(--dim); }
+.week li.on { border:1px solid var(--brass); background:#2d1810; color:var(--bright); }
+.week .day { font-weight:700; margin-bottom:0.25rem; }
+.week .next { font-size:0.65rem; color:var(--brass-light); }
+.week-name { font-size:0.8rem; color:var(--dim); margin-bottom:0.4rem; }
+.pauses { list-style:none; padding:0; font-size:0.85rem; }
+.pauses li { margin:0; }
+.moves { display:flex; flex-wrap:wrap; gap:0.6rem; }
+.moves button { flex:1; max-width:8rem; }
+@media (max-width:480px) {
+    .panel { padding:1.25rem 0.9rem; }
+    .week { gap:3px; }
+    .week li { font-size:0.68rem; }
+}
+fieldset { border:0; display:flex; flex-wrap:wrap; gap:0.75rem 1.25rem; }
+legend { font-size:0.85rem; margin-bottom:0.5rem; }
+.form { display:flex; flex-direction:column; align-items:flex-start; gap:1.5rem; margin-top:1rem; }
+.form label:not(.inline) { width:100%; max-width:24rem; }
+.summary { display:none; }
+/* While dragging, cards shrink to their headings so a short movement passes a neighbour. */
+body.sorting .summary { display:block; }
+body.sorting #rankList { gap:0.6rem; }
+body.sorting #rankList li.card { padding:0.75rem 1.25rem; }
+body.sorting #rankList li.card > :not(.card-head) { display:none; }
+.grip { touch-action:none; user-select:none; cursor:grab; width:3.2rem; min-height:2.75rem; font-size:1.3rem; }
+#rankList li.card.dragging { border-color:var(--brass-light); background:#2d1810; }
+body.sorting { user-select:none; cursor:grabbing; }
+.grow { flex:1; min-width:0; }
+</style>
+</head>
+<body spellcheck="false">
+<main>
+<p><a href="index.html">Back to Home</a></p>
+<header class="panel">
+    <h1>Shift Match</h1>
+    <p>Everyone ranks the shifts. The app finds the best overall match, and shows its work.</p>
+    <p class="trust"><strong>Version <span id="version"></span>.</strong> This tool sends nothing you type anywhere. If this version date changes without notice, or this line is missing, don't trust the copy until it has been reviewed again. <button type="button" class="link" data-tab="privacy">What that does and doesn't prove</button></p>
+    <nav class="row" aria-label="Sections">
+        <button type="button" data-tab="home">Start here</button>
+        <button type="button" data-tab="manager">Manager</button>
+        <button type="button" data-tab="rank">Rank shifts</button>
+        <button type="button" data-tab="check">Check results</button>
+        <button type="button" data-tab="how">How it works</button>
+        <button type="button" data-tab="privacy">Privacy &amp; audit</button>
+    </nav>
+    <noscript><p class="warning">This tool needs JavaScript.</p></noscript>
+</header>
+
+<section id="tab-home" class="panel">
+    <h2>Start here</h2>
+    <h3>If you manage the schedule</h3>
+    <ol>
+        <li>Enter the shifts and choose the rules.</li>
+        <li>Send everyone the invitation, over email or chat you already use.</li>
+        <li>Paste back the ballots they send you and run the match.</li>
+        <li>Share the group results and each person's message. Keep the audit report.</li>
+    </ol>
+    <h3>If you are bidding</h3>
+    <ol>
+        <li>Open the link you were sent.</li>
+        <li>Put the shifts in your order, best first. Rank honestly.</li>
+        <li>Copy your ballot, send it to your manager, and <strong>save your own copy</strong>.</li>
+        <li>When results come out, use <em>Check results</em>.</li>
+    </ol>
+    <h3>If you are auditing</h3>
+    <p>Ask the manager for the audit report and proof CSV, then read <em>Privacy &amp; audit</em>.</p>
+    <div class="row">
+        <button type="button" class="primary" data-tab="manager">Set up a shift bid</button>
+        <button type="button" data-tab="how">How the matching works</button>
+    </div>
+</section>
+
+<section id="tab-manager" class="panel">
+    <h2>Manager</h2>
+    <p class="warning">Nothing is saved for you. Closing this page loses your work unless you save it to a file.</p>
+    <div class="row">
+        <button type="button" id="saveWork">Save my work to a file</button>
+        <label>Open a saved file <input type="file" id="openWork" accept=".txt,text/plain"></label>
+        <button type="button" id="example">Fill in an example</button>
+    </div>
+
+    <h3>1. Shifts and rules</h3>
+    <div class="row">
+        <label>Name of this bid <input autocomplete="off" id="title" data-setting="SHIFT BID"></label>
+        <label>Time zone <input autocomplete="off" id="timezone" data-setting="TIMEZONE" list="zones"></label>
+        <label>Schedule starts <input autocomplete="off" type="date" id="starts" data-setting="STARTS"></label>
+    </div>
+    <datalist id="zones"></datalist>
+    <div class="row">
+        <label>If results tie
+            <select autocomplete="off" id="tie" data-setting="TIE RULE">
+                <option value="lottery">Random draw</option>
+                <option value="spread">Fewer low choices, then draw</option>
+                <option value="order">Order I list under ORDER:</option>
+            </select></label>
+        <label>If people outnumber openings
+            <select autocomplete="off" id="unassigned" data-setting="UNASSIGNED">
+                <option value="">Stop and ask me</option>
+                <option value="lottery">Random draw decides who is left out</option>
+                <option value="order">End of my ORDER: list is left out</option>
+            </select></label>
+        <label>Employees first see shifts
+            <select autocomplete="off" id="startOrder" data-setting="START ORDER">
+                <option value="random">Shuffled for each person</option>
+                <option value="listed">As listed</option>
+                <option value="earliest">Earliest start first</option>
+            </select></label>
+    </div>
+    <details>
+        <summary>Add a shift with a form</summary>
+        <form id="addShift">
+            <div class="row">
+                <label>Short ID <input autocomplete="off" name="id" size="4" maxlength="4" required></label>
+                <label>Name (optional) <input autocomplete="off" name="label"></label>
+                <label>Openings <input autocomplete="off" name="count" type="number" min="1" max="500" value="1" required></label>
+                <label>Priority (1 = fill first) <input autocomplete="off" name="priority" type="number" min="1" value="1" required></label>
+            </div>
+            <div class="row" id="dayBoxes"></div>
+            <div class="row">
+                <label>Starts <input autocomplete="off" name="start" type="time" required></label>
+                <label>Ends <input autocomplete="off" name="end" type="time" required></label>
+            </div>
+            <div id="pauseRows"></div>
+            <div class="row">
+                <button type="button" data-pause="lunch">+ Lunch</button>
+                <button type="button" data-pause="break">+ Break</button>
+            </div>
+            <div class="row"><button type="submit" class="primary">Add shift</button></div>
+            <p class="hint">Add as many lunches and breaks as the shift has. For different hours on different days or weeks, edit the text below.</p>
+        </form>
+    </details>
+    <label>Shift list as text (type, or paste from your scheduling team)
+        <textarea id="setup" class="tall" spellcheck="false" autocomplete="off" placeholder="Empty. Add a shift with the form, paste your list here, or use the example button."></textarea></label>
+    <details>
+        <summary>Help: how to write the shift list</summary>
+        <p class="hint">A blank template for reference. Nothing here is part of your bid.</p>
+        <pre>SHIFT BID: &lt;name of this bid&gt;
+TIMEZONE: &lt;Region/City&gt;
+STARTS: &lt;YYYY-MM-DD&gt;
+
+SHIFT &lt;ID&gt; "&lt;name&gt;" x&lt;openings&gt; priority &lt;number&gt;
+  &lt;days&gt; &lt;start&gt;-&lt;end&gt; lunch &lt;time&gt; &lt;minutes&gt;m break &lt;time&gt; &lt;minutes&gt;m
+
+ROSTER:
+&lt;name&gt; | &lt;employee ID&gt; | &lt;email&gt;
+
+ORDER:
+&lt;name&gt;</pre>
+        <ul class="hint">
+            <li>Days look like Mon-Fri or Tue,Thu. Days not listed are off.</li>
+            <li>Times look like 07:00 or 7a. An end earlier than the start means the next day.</li>
+            <li>Use as many lunches and breaks as you need, or none.</li>
+            <li>For rotating weeks, start lines with Week 1:, Week 2: and so on.</li>
+            <li>ROSTER is optional and never sent to employees. ORDER is only for the "my list" rules.</li>
+        </ul>
+    </details>
+    <div id="setupStatus" role="status"></div>
+
+    <h3>2. Invite</h3>
+    <div class="row"><button type="button" id="invite" class="primary">Make the invitation</button></div>
+    <div id="inviteOut" class="hidden">
+        <div id="inviteWarn"></div>
+        <textarea autocomplete="off" id="inviteText" class="tall" readonly></textarea>
+        <div class="row"><button type="button" data-copy="inviteText">Copy invitation</button></div>
+        <p class="hint" id="linkNote"></p>
+    </div>
+
+    <h3>3. Collect ballots</h3>
+    <label>Paste every ballot here (whole emails are fine)
+        <textarea autocomplete="off" id="ballots" class="tall" spellcheck="false"></textarea></label>
+    <div class="row"><button type="button" id="checkBallots">Check ballots</button></div>
+    <div id="ballotStatus" role="status"></div>
+    <label class="inline hidden" id="ackRow"><input type="checkbox" id="ack"> I have read these warnings and want to run the match anyway.</label>
+    <div class="row"><button type="button" id="run" class="primary">Run the match</button></div>
+    <div id="runStatus" role="status"></div>
+
+    <div id="results" class="hidden">
+        <h3>4. Results</h3>
+        <label>Group results (no names; send to everyone, the same copy to all)
+            <textarea autocomplete="off" id="groupText" class="tall" readonly></textarea></label>
+        <div class="row"><button type="button" data-copy="groupText">Copy group results</button></div>
+        <h3>One message per person</h3>
+        <div id="people"></div>
+        <h3>Your records</h3>
+        <label>Audit report (contains names)
+            <textarea autocomplete="off" id="auditText" class="tall" readonly></textarea></label>
+        <div class="row">
+            <button type="button" data-copy="auditText">Copy audit report</button>
+            <button type="button" id="dlAudit">Download report</button>
+            <button type="button" id="dlAssignments">Download assignments CSV</button>
+            <button type="button" id="dlProof">Download proof CSV</button>
+        </div>
+    </div>
+</section>
+
+<section id="tab-rank" class="panel">
+    <h2>Rank shifts</h2>
+    <div id="noBid">
+        <p>Open the link your manager sent, or paste the link or the whole invitation here.</p>
+        <textarea autocomplete="off" id="pasteBid" spellcheck="false" aria-label="Invitation text"></textarea>
+        <div class="row"><button type="button" id="loadBid" class="primary">Load shifts</button></div>
+        <div id="bidStatus" role="status"></div>
+    </div>
+    <div id="bid" class="hidden">
+        <h3 id="bidTitle"></h3>
+        <ul id="bidRules"></ul>
+        <details><summary>The full text of this bid, exactly as received</summary><pre id="bidText"></pre></details>
+        <div id="zonePick" class="zone-pick hidden" role="group" aria-label="Show shift times in">
+            <button type="button" id="zoneBid" aria-pressed="true"></button>
+            <button type="button" id="zoneMine" class="mine" aria-pressed="false"></button>
+        </div>
+        <p id="zoneNote" class="hint"></p>
+        <div class="row">
+            <label>Sort for me
+                <select autocomplete="off" id="sort">
+                    <option value="">Choose...</option>
+                    <option value="early">Earliest start first</option>
+                    <option value="late">Latest start first</option>
+                    <option value="weekend">Most weekend days off first</option>
+                    <option value="days">My chosen days off first</option>
+                    <option value="shuffle">Shuffle</option>
+                </select></label>
+            <fieldset id="offBoxes"><legend>Days I'd like off</legend></fieldset>
+        </div>
+        <p class="hint">Top of the list = the shift you want most. To reorder, drag the ≡ handle, type a number and press Enter, or use the buttons. Sorting is only a starting point.</p>
+        <p id="zoneTag" class="zone-tag"></p>
+        <ol id="rankList" class="ranklist"></ol>
+        <div class="form">
+            <h3>Send your ranking</h3>
+            <label>Your name (as on the schedule) <input id="myName" autocomplete="off"></label>
+            <label>Employee ID (if your manager uses one) <input id="myId" autocomplete="off"></label>
+            <label class="inline"><input type="checkbox" id="reviewed"> This order is what I want.</label>
+            <button type="button" id="makeBallot" class="primary">Make my ballot</button>
+        </div>
+        <div id="ballotError" role="status"></div>
+        <div id="ballotOut" class="hidden">
+            <textarea autocomplete="off" id="ballotText" readonly aria-label="Your ballot"></textarea>
+            <div class="row">
+                <button type="button" data-copy="ballotText" class="primary">Copy ballot</button>
+                <button type="button" id="dlBallot">Save a copy for myself</button>
+            </div>
+            <p class="warning">Send this to your manager, and keep your own copy. You need it to check the results.</p>
+        </div>
+    </div>
+</section>
+
+<section id="tab-check" class="panel">
+    <h2>Check results</h2>
+    <p>This reruns the whole match on your own computer and compares your ranking with the one that was counted.</p>
+    <label>Group results <textarea autocomplete="off" id="checkResults" class="tall" spellcheck="false"></textarea></label>
+    <label>Your saved ballot (the copy you kept, not one sent back to you)
+        <textarea autocomplete="off" id="checkBallot" spellcheck="false"></textarea></label>
+    <div class="row"><button type="button" id="doCheck" class="primary">Check</button></div>
+    <div id="checkStatus" role="status"></div>
+</section>
+
+<section id="tab-how" class="panel">
+    <h2>How it works</h2>
+    <p>Each person numbers the shifts: 1 for the favourite, 2 for the next, and so on. Giving someone a shift "costs" the number they gave it. The app finds the assignment with the <strong>smallest total</strong>.</p>
+    <p>It does not try every combination (20 people already have over two quintillion). It uses a well-known method from 1955 called the Hungarian algorithm, named for the Hungarian mathematicians whose work it builds on.</p>
+    <h3>A small example</h3>
+    <pre>        Shift A  Shift B  Shift C
+Ana        1        2        3
+Bo         1        3        2
+Cy         2        1        3
+
+Ana gets A, Bo gets C, Cy gets B:  1 + 2 + 1 = 4. Nothing is lower.</pre>
+    <h3>When people and openings don't match</h3>
+    <p>Each shift has a priority, where 1 is most important. More important openings are filled first. Within the last level needed, the matching decides which openings stay empty, and lower levels are left empty. So give two shifts different numbers if one matters more.</p>
+    <p>With more people than openings, the manager's stated rule (a draw or a list) decides who is left out before matching.</p>
+    <h3>What it does not use</h3>
+    <p>Seniority, performance, and who answered first play no part.</p>
+    <h3>What to know before you rank</h3>
+    <ul>
+        <li>"Lowest total" is not "everyone gets their first choice". You might get your third so that two others avoid their last.</li>
+        <li>Rank honestly. Gaming the order can occasionally help and can easily backfire.</li>
+        <li>Ties are common. The rule for them is shown with the shifts before you rank.</li>
+    </ul>
+    <h3>Ties</h3>
+    <ul>
+        <li><strong>Random draw:</strong> the draw is calculated from all the ballots. Going down the draw, each person gets the best shift that still keeps the total lowest.</li>
+        <li><strong>Fewer low choices:</strong> among equal totals, prefer (2nd + 2nd) over (1st + 3rd). Then the draw.</li>
+        <li><strong>Manager's list:</strong> an order the manager chooses, used in place of the draw. Nothing stops it being changed after bidding, so ask for it up front if that matters to you.</li>
+    </ul>
+</section>
+
+<section id="tab-privacy" class="panel">
+    <h2>Privacy &amp; audit</h2>
+    <h3>In plain words</h3>
+    <p>This page does its work inside your browser. It has no account, database, analytics or server of its own, and it saves nothing. Information moves only when you copy, download or send it yourself.</p>
+    <h3>Limits you should know</h3>
+    <ul>
+        <li>This is not a certification of HIPAA, PCI or any other compliance. Never put patient or card data in a shift name.</li>
+        <li>The website that hosts this page (GitHub Pages) sees that someone requested it, with an IP address and time, like any web page.</li>
+        <li>The invitation link contains the shifts and rules, never names or IDs. Links stay in browser history, which may sync, and email security scanners may read them.</li>
+        <li>Ballots contain names. They go wherever you send them.</li>
+        <li>Browser extensions can read any page, including this one.</li>
+        <li>A hosted page can be changed. A changed page could also show an old version date, so no page can vouch for itself.</li>
+        <li>Group results hide names, but in a small team people may recognise each other's rankings.</li>
+        <li>The draw can be re-run by anyone with the ballots, but a manager who adds or alters ballots before publishing changes the draw. Check that "Ballots counted" matches the real number of people.</li>
+        <li>The "my list" tie and left-out rules use a list the manager can change at any time before running the match.</li>
+        <li>Anyone can create a ballot in any name. A roster catches names that do not belong.</li>
+        <li>No tool can make a manager follow the results.</li>
+    </ul>
+    <h3>For IT and security teams</h3>
+    <ul>
+        <li>One HTML file, no dependencies, not minified. View its source to read all of it.</li>
+        <li>Its Content Security Policy blocks fetch, XHR, WebSocket and beacon requests, external scripts, styles, images and fonts, and form posts. It does not block every possible route (page navigation and WebRTC, for two), so review the code too.</li>
+        <li>No cookies, local storage or service worker.</li>
+        <li>To freeze a reviewed version: <a href="shift_bid.html" download="shift_bid.html">download this page</a>, compare its SHA-256 with <a href="shift_bid.sha256.txt">the published one</a>, and host or open your own copy. Links made from a copy opened from a file point to the public site, so employees should use "paste the invitation" in your copy instead.</li>
+    </ul>
+    <h3>For auditors</h3>
+    <ul>
+        <li>The audit report lists the inputs, rules, tie order and result, with instructions for proving the total is lowest in a spreadsheet.</li>
+        <li>Pasting the group results into <em>Check results</em> recalculates them.</li>
+    </ul>
+</section>
+</main>
+</body>
+
+<script id="engine">
+'use strict';
+const ShiftMatch = (() => {
+const VERSION = '2026-12-17';
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY_WORDS = { m:0, mo:0, mon:0, monday:0, tu:1, tue:1, tues:1, tuesday:1, w:2, we:2, wed:2, wednesday:2,
+    th:3, thu:3, thur:3, thurs:3, thursday:3, f:4, fr:4, fri:4, friday:4, sa:5, sat:5, saturday:5, su:6, sun:6, sunday:6 };
+const TIE_RULES = {
+    lottery: 'a draw seeded from all the ballots',
+    spread: 'fewer low choices first, then a draw seeded from all the ballots',
+    order: 'an order chosen by the manager',
+};
+const clean = text => String(text).replace(/\r/g, '').replace(/[\u2013\u2014]/g, '-').replace(/[\u201c\u201d]/g, '"')
+    .replace(/\t/g, '  ').replace(/\u00a0/g, ' ').split('\n').map(l => l.replace(/^[\s>]+/, '').trim());
+/* Names and IDs are tidied the same way when a ballot is made and when it is read, so that smart quotes,
+   long dashes and invisible characters neither break a ballot nor make two look-alike people. */
+const tidy = text => clean(String(text).normalize('NFC').replace(/[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '')
+    .replace(/[\u2018\u2019]/g, "'")).join(' ').replace(/\s+/g, ' ').trim();
+const MAX_TEXT = 200000, MAX_LINE = 1000;
+
+async function fingerprint(text) {
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+    const abc = 'ABCDEFGHJKMNPQRSTVWXYZ0123456789';
+    return Array.from(bytes.slice(0, 16), b => abc[b % 32]).join('').replace(/(.{4})(?=.)/g, '$1-');
+}
+
+/* ─── Shift text ─── */
+function parseTime(s) {
+    const m = /^(\d{1,2})(?::?(\d{2}))?\s*(a|p|am|pm)?$/i.exec(s);
+    if (!m) return null;
+    let h = +m[1]; const min = +(m[2] || 0), half = (m[3] || '')[0];
+    if (min > 59) return null;
+    if (half) {
+        if (h < 1 || h > 12) return null;
+        h = h % 12 + (half.toLowerCase() === 'p' ? 12 : 0);
+    } else if (h > 23 || (m[2] === undefined)) return null;   // "9-5" is ambiguous: refuse it
+    return h * 60 + min;
+}
+const showTime = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
+
+function parseDays(s) {
+    const out = new Set();
+    for (const part of s.toLowerCase().split(/[\s,&\/]+/).filter(Boolean)) {
+        const [a, b, extra] = part.split('-');
+        const word = w => Object.hasOwn(DAY_WORDS, w) ? DAY_WORDS[w] : undefined;
+        const from = word(a), to = b === undefined ? from : word(b);
+        if (from === undefined || to === undefined || extra !== undefined) return null;
+        for (let d = from; ; d = (d + 1) % 7) { out.add(d); if (d === to) break; }
+    }
+    return out.size ? [...out].sort() : null;
+}
+
+/* "Mon-Fri 07:00-15:30 lunch 11:00 30m break 09:00 15m" or "Sat Sun off" */
+function parseDayLine(line) {
+    const off = /^(.*?)\s+off$/i.exec(line);
+    if (off) { const days = parseDays(off[1]); return days && { days, off: true }; }
+    const m = /^(.*?)\s+(\d[\d:]*\s*(?:[ap]m?)?)\s*(?:-|to)\s*(\d[\d:]*\s*(?:[ap]m?)?)(.*)$/i.exec(line);
+    if (!m) return null;
+    const days = parseDays(m[1]), start = parseTime(m[2]), end = parseTime(m[3]);
+    if (!days || start === null || end === null || start === end) return null;
+    const pauses = [];
+    const rest = m[4].replace(/[,;]?\s*(lunch|break)\s+(\d[\d:]*(?:\s*[ap]m?\b)?)\s+(\d+)\s*m(?:in)?\b/gi, (all, kind, at, len) => {
+        const t = parseTime(at.trim());
+        if (t === null) return all;
+        if (+len < 1 || +len > 1440) return all;
+        pauses.push({ kind: kind.toLowerCase(), at: t, minutes: +len });
+        return '';
+    });
+    const into = p => (p.at - start + 1440) % 1440;
+    pauses.sort((a, b) => into(a) - into(b));
+    return rest.trim() ? null : { days, start, end, pauses };
+}
+
+function parseSetup(text) {
+    const setup = { title: '', timezone: '', starts: '', tie: 'lottery', unassigned: '', startOrder: 'random', shifts: [], roster: [], order: [] };
+    const errors = [];
+    let shift = null, week = 0, list = null;
+    const listed = new Map(); /* shift -> week numbers that have at least one day line, "off" included */
+    const lines = clean(text);
+    if (String(text).length > MAX_TEXT || lines.some(l => l.length > MAX_LINE)) {
+        return { setup, errors: [`This text is too long to be a shift list (limit ${MAX_TEXT} characters, ${MAX_LINE} per line).`] };
+    }
+    lines.forEach((line, i) => {
+        const bad = why => errors.push(`Line ${i + 1}: ${why}: "${line}"`);
+        if (!line || line.startsWith('#')) return;
+        let m;
+        if ((m = /^(SHIFT BID|TIMEZONE|STARTS|TIE RULE|UNASSIGNED|START ORDER)\s*:\s*(.*)$/i.exec(line))) {
+            const key = m[1].toUpperCase(), value = m[2].trim();
+            shift = list = null;
+            if (key === 'SHIFT BID') setup.title = value;
+            else if (key === 'TIMEZONE') {
+                try {
+                    /* Browsers rename some zones (Asia/Kolkata, Europe/Kyiv) differently. Keep the name as written,
+                       fixing only capitals, so every browser computes the same bid ID. */
+                    const known = new Intl.DateTimeFormat('en-US', { timeZone: value }).resolvedOptions().timeZone;
+                    setup.timezone = known.toLowerCase() === value.toLowerCase() ? known : value;
+                }
+                catch { bad('unknown time zone (use a name like America/Chicago)'); }
+            } else if (key === 'STARTS') {
+                const date = Date.parse(value);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(value) && !isNaN(date) && new Date(date).toISOString().startsWith(value)) setup.starts = value;
+                else bad('write the date as YYYY-MM-DD');
+            } else if (key === 'TIE RULE') {
+                if (Object.hasOwn(TIE_RULES, value.toLowerCase())) setup.tie = value.toLowerCase();
+                else bad('tie rule must be lottery, spread or order');
+            } else if (key === 'START ORDER') {
+                if (/^(random|listed|earliest)$/i.test(value)) setup.startOrder = value.toLowerCase();
+                else bad('start order must be random, listed or earliest');
+            } else if (/^(lottery|order)$/i.test(value)) setup.unassigned = value.toLowerCase();
+            else bad('unassigned rule must be lottery or order');
+        } else if ((m = /^(ROSTER|ORDER)\s*:$/i.exec(line))) {
+            shift = null; list = setup[m[1].toLowerCase()];
+        } else if ((m = /^SHIFT\s+([A-Za-z0-9]{1,4})\b\s*(?:"([^"]*)")?(.*)$/i.exec(line))
+            && !(list && !line.startsWith('SHIFT') && !/"|\bx\s*\d|\bpriority\b/i.test(line))) { /* "Shift Lee" on a roster is a person */
+            let rest = m[3], count = 1, priority = 1;
+            rest = rest.replace(/\bx\s*(\d+)\b/i, (_, n) => (count = +n, ''));
+            rest = rest.replace(/\bpriority\s+(\d+)\b/i, (_, n) => (priority = +n, ''));
+            if (rest.trim()) bad('did not understand part of this shift heading');
+            const id = m[1].toUpperCase();
+            if (setup.shifts.some(s => s.id === id)) bad('two shifts have the same ID');
+            if (count < 1 || count > 500) bad('number of openings must be 1 to 500');
+            if (priority > 999) bad('priority must be 999 or less');
+            if (setup.shifts.length >= 100) bad('no more than 100 shifts');
+            shift = { id, name: m[2] || '', count, priority, weeks: [] };
+            setup.shifts.push(shift); week = 0; list = null;
+        } else if (list) list.push(line);
+        else if (shift) {
+            const w = /^week\s+(\d+)\s*:\s*(.*)$/i.exec(line);
+            const body = w ? w[2] : line;
+            if (w) week = +w[1] - 1;
+            if (week < 0 || week > 7) return bad('weeks are numbered 1 to 8');
+            while (shift.weeks.length <= week) shift.weeks.push([]);
+            if (!body) return;
+            const day = parseDayLine(body);
+            if (!day) return bad('could not read days and times');
+            listed.set(shift, (listed.get(shift) || new Set()).add(week));
+            if (day.off) return;
+            for (const d of day.days) {
+                if (shift.weeks[week][d]) bad(`${DAYS[d]} is listed twice`);
+                shift.weeks[week][d] = { start: day.start, end: day.end, pauses: day.pauses };
+            }
+        } else bad('not part of any shift or setting');
+    });
+    if (!setup.timezone) errors.push('Missing "TIMEZONE:" line.');
+    if (!setup.shifts.length) errors.push('No shifts found.');
+    for (const s of setup.shifts) {
+        if (!s.weeks.some(w => w.some(Boolean))) errors.push(`Shift ${s.id} has no working days.`);
+        else if (s.weeks.some((w, n) => !listed.get(s).has(n))) errors.push(`Shift ${s.id} has a week with nothing listed.`);
+    }
+    return { setup, errors };
+}
+
+function shiftLines(s) {
+    const out = [];
+    s.weeks.forEach((w, n) => {
+        if (s.weeks.length > 1) out.push(`Week ${n + 1}:`);
+        const groups = new Map();
+        DAYS.forEach((name, d) => {
+            const day = w[d];
+            const key = !day ? 'off' : `${showTime(day.start)}-${showTime(day.end)}` +
+                day.pauses.map(p => ` ${p.kind} ${showTime(p.at)} ${p.minutes}m`).join('');
+            groups.set(key, [...(groups.get(key) || []), name]);
+        });
+        for (const [key, names] of groups) out.push(`${names.join(' ')} ${key}`);
+    });
+    return out;
+}
+
+/* Where each lunch and break sits, in minutes from the shift's start (negative = before it), and what is wrong with it. */
+function daySpans(day) {
+    const length = (day.end - day.start + 1440) % 1440;
+    let busyUntil = -Infinity;
+    const spans = day.pauses.map(p => {
+        let from = (p.at - day.start + 1440) % 1440;
+        if (from >= length && 1440 - from < from - length) from -= 1440;
+        return { ...p, from, problems: [] };
+    }).sort((a, b) => a.from - b.from);
+    for (const p of spans) {
+        const to = p.from + p.minutes;
+        if (p.from < 0 || p.from >= length) p.problems.push('is outside the shift hours');
+        else if (to > length) p.problems.push('runs past the end of the shift');
+        if (p.from < busyUntil) p.problems.push('overlaps another lunch or break');
+        busyUntil = Math.max(busyUntil, to);
+    }
+    return { length, spans };
+}
+/* Things that are allowed but probably mistakes. They warn; they never block. */
+function shiftWarnings(shift) {
+    const found = new Map();
+    shift.weeks.forEach((week, n) => week.forEach((day, d) => {
+        if (!day) return;
+        const { length, spans } = daySpans(day);
+        const say = what => found.set(what, [...(found.get(what) || []), (shift.weeks.length > 1 ? `week ${n + 1} ` : '') + DAYS[d]]);
+        if (length > 16 * 60) say(`${showTime(day.start)}-${showTime(day.end)} is over 16 hours long (check the start and end)`);
+        for (const p of spans) {
+            for (const problem of p.problems) say(`${p.kind} at ${showTime(p.at)} (${p.minutes} minutes) ${problem}`);
+        }
+    }));
+    return [...found].map(([what, days]) => `Shift ${shift.id}: ${what} [${days.join(', ')}]`);
+}
+
+/* The employee-safe text: no roster, no order list. */
+function publicText(setup) {
+    const out = [`SHIFT BID: ${setup.title}`, `TIMEZONE: ${setup.timezone}`];
+    if (setup.starts) out.push(`STARTS: ${setup.starts}`);
+    out.push(`TIE RULE: ${setup.tie}`, `START ORDER: ${setup.startOrder}`);
+    if (setup.unassigned) out.push(`UNASSIGNED: ${setup.unassigned}`);
+    for (const s of setup.shifts) {
+        out.push('', `SHIFT ${s.id}${s.name ? ` "${s.name}"` : ''} x${s.count} priority ${s.priority}`);
+        out.push(...shiftLines(s).map(l => '  ' + l));
+    }
+    return out.join('\n');
+}
+const bidId = setup => fingerprint(publicText(setup));
+
+/* ─── Ballots ─── */
+async function makeBallot(setup, { name, employeeId = '', ranking, word }) {
+    word = word || Array.from(crypto.getRandomValues(new Uint8Array(6)), b => (b % 36).toString(36)).join('');
+    const ballot = { bid: await bidId(setup), name: tidy(name), employeeId: tidy(employeeId), word, ranking };
+    ballot.code = await fingerprint([ballot.bid, ballot.name, ballot.employeeId, word, ranking.join(' ')].join('\n'));
+    ballot.text = ['--- MY SHIFT RANKING ---', `Bid: ${ballot.bid}`, `Name: ${ballot.name}`, `Employee ID: ${ballot.employeeId}`,
+        `Check word: ${word}`, `Ranking (best first): ${ranking.join(' ')}`, `My ballot code: ${ballot.code}`, '--- END ---'].join('\n');
+    return ballot;
+}
+
+/* Reads any number of ballots out of a paste; surrounding email text is ignored. */
+async function parseBallots(setup, text) {
+    const ballots = [], errors = [], conflicts = [];
+    const blocks = clean(text).join('\n').split(/-+ *MY SHIFT RANKING *-+/i).slice(1);
+    if (!blocks.length) errors.push('No ballots found.');
+    const id = await bidId(setup), ids = setup.shifts.map(s => s.id);
+    for (const [n, block] of blocks.entries()) {
+        const field = label => (new RegExp(`^${label} *:(.*)$`, 'im').exec(block) || [, ''])[1].trim();
+        const name = tidy(field('Name')), who = name || `Ballot ${n + 1}`;
+        /* Email programs wrap long lines, so the ranking runs until the code line. */
+        const ranking = (/^Ranking \(best first\) *:([\s\S]*?)^My ballot code/im.exec(block) || [, ''])[1].toUpperCase().split(/[\s,>]+/).filter(Boolean);
+        if (field('Bid') !== id) { errors.push(`${who}: ballot is for a different version of this bid.`); continue; }
+        if (!name) { errors.push(`${who}: no name.`); continue; }
+        if (ranking.length !== ids.length || new Set(ranking).size !== ids.length || ranking.some(r => !ids.includes(r))) {
+            errors.push(`${who}: must rank each of ${ids.join(' ')} exactly once.`); continue;
+        }
+        const ballot = await makeBallot(setup, { name, employeeId: field('Employee ID'), word: field('Check word'), ranking });
+        if (field('My ballot code') !== ballot.code) { errors.push(`${who}: the text was changed after it was created.`); continue; }
+        ballots.push(ballot);
+    }
+    /* One person, one ballot. Picking one of two would let whoever is pasted first win, so neither counts. */
+    const person = b => JSON.stringify([b.name.toLowerCase(), b.employeeId.toLowerCase()]);
+    const unique = [...new Map(ballots.map(b => [b.code, b])).values()];
+    const groups = new Map();
+    for (const b of unique) groups.set(person(b), [...(groups.get(person(b)) || []), b]);
+    for (const same of groups.values()) {
+        if (same.length > 1) conflicts.push(`${same[0].name}: ${same.length} different ballots (codes ${same.map(b => b.code).join(' and ')}). Delete all but one.`);
+    }
+    return { ballots: unique.filter(b => groups.get(person(b)).length === 1), errors: [...errors, ...conflicts], conflicts };
+}
+
+/* ─── Matching ─── */
+/* Hungarian algorithm, square cost matrix. u[row] + v[column] <= cost, equal where assigned. */
+function hungarian(cost) {
+    const n = cost.length, u = Array(n + 1).fill(0), v = Array(n + 1).fill(0), owner = Array(n + 1).fill(0), way = [];
+    for (let i = 1; i <= n; i++) {
+        owner[0] = i;
+        let col = 0;
+        const slack = Array(n + 1).fill(Infinity), used = [];
+        do {
+            used[col] = true;
+            const row = owner[col];
+            let delta = Infinity, next = 0;
+            for (let j = 1; j <= n; j++) {
+                if (used[j]) continue;
+                const reduced = cost[row - 1][j - 1] - u[row] - v[j];
+                if (reduced < slack[j]) { slack[j] = reduced; way[j] = col; }
+                if (slack[j] < delta) { delta = slack[j]; next = j; }
+            }
+            for (let j = 0; j <= n; j++) {
+                if (used[j]) { u[owner[j]] += delta; v[j] -= delta; }
+                else slack[j] -= delta;
+            }
+            col = next;
+        } while (owner[col]);
+        do { owner[col] = owner[way[col]]; col = way[col]; } while (col);
+    }
+    const column = Array(n);
+    let total = 0;
+    for (let j = 1; j <= n; j++) column[owner[j] - 1] = j - 1;
+    column.forEach((j, i) => total += cost[i][j]);
+    return { column, total, u: u.slice(1), v: v.slice(1) };
+}
+
+/* entries: [{ code, ranking }] in tie order (first = first pick among equal results). */
+function solve(setup, entries) {
+    const shifts = setup.shifts;
+    const levels = [...new Set(shifts.map(s => s.priority))].sort((a, b) => a - b);
+    let cutoff = levels[levels.length - 1], seats = 0;
+    for (const level of levels) {
+        seats += shifts.filter(s => s.priority === level).reduce((t, s) => t + s.count, 0);
+        if (seats >= entries.length) { cutoff = level; break; }
+    }
+    /* A shift can never take more people than there are, so extra openings need no column of their own. */
+    const slots = shifts.filter(s => s.priority <= cutoff).flatMap(s => Array(Math.min(s.count, entries.length)).fill(s));
+    const bidders = entries.slice(0, slots.length), left = entries.slice(slots.length);
+    const size = slots.length, BLOCKED = 1e12;
+    const rank = (e, s) => e.ranking.indexOf(s.id) + 1;
+    /* Rows past the bidders are empty seats. They may only take shifts at the cut-off priority. */
+    const matrix = fn => Array.from({ length: size }, (_, i) =>
+        slots.map(s => i < bidders.length ? fn(rank(bidders[i], s)) : (s.priority === cutoff ? 0 : BLOCKED)));
+    const plain = matrix(r => r), proof = hungarian(plain);
+    const scale = size * shifts.length ** 2 + 1;
+    const cost = setup.tie === 'spread' ? matrix(r => r * scale + r * r) : plain;
+    let best = hungarian(cost);
+    const target = best.total;
+
+    /* Tie rule: walk down the order; give each person the best shift that still allows the target total. */
+    const open = slots.map((_, j) => j), taken = [];
+    let spent = 0;
+    bidders.forEach((entry, i) => {
+        const choices = [...new Map(open.map(j => [slots[j].id, j])).values()].sort((a, b) => rank(entry, slots[a]) - rank(entry, slots[b]));
+        const pick = choices.find(j => {
+            const cols = open.filter(c => c !== j);
+            const rest = cost.slice(i + 1).map(row => cols.map(c => row[c]));
+            return spent + cost[i][j] + (rest.length ? hungarian(rest).total : 0) === target;
+        });
+        taken.push(pick); spent += cost[i][pick];
+        open.splice(open.indexOf(pick), 1);
+    });
+
+    const assignments = [
+        ...bidders.map((e, i) => ({ code: e.code, ranking: e.ranking, shift: slots[taken[i]].id, choice: rank(e, slots[taken[i]]) })),
+        ...left.map(e => ({ code: e.code, ranking: e.ranking, shift: null, choice: null })),
+    ];
+    const filled = id => assignments.filter(a => a.shift === id).length;
+    return {
+        assignments,
+        total: assignments.reduce((t, a) => t + (a.choice || 0), 0),
+        empty: shifts.filter(s => s.count > filled(s.id)).map(s => ({ id: s.id, openings: s.count - filled(s.id) })),
+        proof: { costs: plain, rowPrice: proof.u, columnPrice: proof.v, columns: slots.map(s => s.id), lowestTotal: proof.total },
+    };
+}
+
+/* Puts entries in tie order. `ordered` is the manager's list of codes, used by the "order" rules. */
+async function arrange(setup, entries, ordered) {
+    const id = await bidId(setup);
+    const seed = await fingerprint([id, ...entries.map(e => `${e.code} ${e.ranking.join(' ')}`).sort()].join('\n'));
+    const drawn = await Promise.all(entries.map(async e => ({ e, key: await fingerprint(seed + e.code) })));
+    const lottery = drawn.sort((a, b) => a.key < b.key ? -1 : 1).map(d => d.e);
+    const listed = [...lottery].sort((a, b) => ordered.indexOf(a.code) - ordered.indexOf(b.code));
+    const seats = setup.shifts.reduce((t, s) => t + s.count, 0);
+    let queue = setup.tie === 'order' ? listed : lottery;
+    if (entries.length > seats) {
+        if (!setup.unassigned) throw new Error(`${entries.length} people but ${seats} openings: add "UNASSIGNED: lottery" or "UNASSIGNED: order".`);
+        const keep = new Set((setup.unassigned === 'order' ? listed : lottery).slice(0, seats));
+        queue = [...queue.filter(e => keep.has(e)), ...queue.filter(e => !keep.has(e))];
+    }
+    return { seed, queue };
+}
+
+async function run(setup, ballots) {
+    let ordered = [];
+    if (setup.tie === 'order' || setup.unassigned === 'order') {
+        ordered = setup.order.map(line => {
+            const want = tidy(line).toLowerCase();
+            const hit = ballots.filter(b => b.name.toLowerCase() === want || (b.employeeId && b.employeeId.toLowerCase() === want));
+            return hit.length === 1 ? hit[0].code : null;
+        }).filter(Boolean);
+        const missing = ballots.filter(b => !ordered.includes(b.code));
+        if (missing.length) throw new Error('The ORDER list needs exactly one line for: ' + missing.map(b => b.name).join(', '));
+    }
+    const { seed, queue } = await arrange(setup, ballots, ordered);
+    const result = { ...solve(setup, queue), seed, ordered };
+    result.text = await resultsText(setup, result);
+    return result;
+}
+
+/* ─── Group results (no names) and the employee's check ─── */
+async function resultsText(setup, result) {
+    const body = ['--- SHIFT BID RESULTS ---', `App version: ${VERSION}`, `Bid: ${await bidId(setup)}`,
+        `Ballots counted: ${result.assignments.length}`, `Tie rule: ${TIE_RULES[setup.tie]}`, `Draw seed: ${result.seed}`,
+        `Total of all choice numbers: ${result.total} (lower is better)`,
+        ...(result.ordered.length ? [`Manager's order: ${result.ordered.join(' ')}`] : []),
+        '', 'Ballot code | ranking | shift | choice number',
+        ...[...result.assignments].sort((a, b) => a.code < b.code ? -1 : 1)
+            .map(a => `${a.code} | ${a.ranking.join(' ')} | ${a.shift || 'none'} | ${a.choice || '-'}`),
+        '', ...result.empty.map(e => `Unfilled: ${e.id} x${e.openings}`), '', publicText(setup)].join('\n').replace(/\n{3,}/g, '\n\n');
+    return `${body}\nResult code: ${await fingerprint(body)}\n--- END ---`;
+}
+
+/* Rebuilds the results from the pasted text and the employee's own saved ballot. */
+async function check(resultsPaste, ballotPaste) {
+    const problems = [];
+    const all = clean(resultsPaste);
+    const head = all.findIndex(l => /^-+ *SHIFT BID RESULTS *-+$/.test(l));
+    const lines = head < 0 ? [] : ['--- SHIFT BID RESULTS ---', ...all.slice(head + 1)];
+    const start = lines.findIndex(l => l.startsWith('SHIFT BID:'));
+    const end = lines.findIndex(l => l.startsWith('Result code:'));
+    if (start < 0 || end < 0) return { ok: false, problems: ['These do not look like complete results.'] };
+    const { setup, errors } = parseSetup(lines.slice(start, end).join('\n'));
+    if (errors.length) return { ok: false, problems: errors };
+    const rows = lines.map(l => /^([A-Z0-9-]{19}) \| ([A-Z0-9 ]+) \| /.exec(l)).filter(Boolean)
+        .map(m => ({ code: m[1], ranking: m[2].split(' ') }));
+    const ordered = ((lines.find(l => l.startsWith("Manager's order:")) || '').split(':')[1] || '').trim().split(' ');
+    const { seed, queue } = await arrange(setup, rows, ordered);
+    const rebuilt = await resultsText(setup, { ...solve(setup, queue), seed, ordered: ordered.filter(Boolean) });
+    const squash = t => clean(t).filter(Boolean).join('\n');
+    if (!squash(lines.join('\n')).startsWith(squash(rebuilt).replace(/\n--- END ---$/, ''))) {
+        problems.push('Recalculating does not give these results. They were edited, cut off, or made by a different app version.');
+    }
+    const mine = await parseBallots(setup, ballotPaste);
+    problems.push(...mine.errors);
+    for (const ballot of mine.ballots) {
+        const row = rows.find(r => r.code === ballot.code);
+        if (!row) problems.push('Your ballot is not in these results.');
+        else if (row.ranking.join(' ') !== ballot.ranking.join(' ')) problems.push('Your ranking was changed.');
+    }
+    return { ok: problems.length === 0, problems, count: rows.length, code: resultCode({ text: rebuilt }) };
+}
+
+/* ─── Roster ─── */
+/* "Name | ID | email", tabs or semicolons. A comma splits only if what follows looks like an ID or email,
+   so "Smith, John" stays one name. */
+function rosterEntry(line) {
+    let parts = line.split(/\s*[|;]\s*|\s{2,}/);
+    if (parts.length === 1) {
+        /* Peel IDs and emails off the end; whatever is left, commas and all, is the name. */
+        const comma = line.split(/\s*,\s*/), extra = [];
+        while (comma.length > 1 && /[\d@]/.test(comma[comma.length - 1])) extra.unshift(comma.pop());
+        if (extra.length) parts = [comma.join(', '), ...extra];
+    }
+    const [name, ...rest] = parts.filter(Boolean);
+    return { name, id: rest.find(p => !p.includes('@')) || '', email: rest.find(p => p.includes('@')) || '' };
+}
+const sameText = (a, b) => tidy(a).toLowerCase() === tidy(b).toLowerCase();
+function findOnRoster(people, ballot) {
+    const byId = ballot.employeeId ? people.filter(p => p.id && sameText(p.id, ballot.employeeId)) : [];
+    const hits = byId.length ? byId : people.filter(p => sameText(p.name, ballot.name));
+    return hits.length === 1 ? hits[0] : null;
+}
+function rosterCheck(setup, ballots) {
+    const people = setup.roster.map(rosterEntry), problems = [], seen = new Map();
+    ballots.forEach((b, i) => ballots.slice(0, i).forEach(a => {
+        if (sameText(a.name, b.name)) problems.push(`Two ballots are named ${b.name}. Check they are two different people.`);
+        else if (b.employeeId && sameText(a.employeeId, b.employeeId)) problems.push(`${a.name} and ${b.name} gave the same employee ID. Check they are two different people.`);
+    }));
+    if (!people.length) return problems;
+    for (const b of ballots) {
+        const p = findOnRoster(people, b);
+        if (!p) { problems.push(`${b.name}: not found on the roster (or matches more than one line).`); continue; }
+        if (seen.has(p)) problems.push(`${b.name} and ${seen.get(p)} both match the roster line for ${p.name}.`);
+        seen.set(p, b.name);
+        if (p.id && !sameText(p.id, b.employeeId)) problems.push(`${b.name}: ID on ballot "${b.employeeId}" differs from roster "${p.id}".`);
+        if (!sameText(p.name, b.name)) problems.push(`${b.name}: matched by ID to roster name "${p.name}".`);
+    }
+    for (const p of people) if (!seen.has(p)) problems.push(`${p.name}: on the roster, no ballot received.`);
+    return problems;
+}
+
+/* ─── Outputs for the manager ─── */
+const resultCode = result => (/^Result code: (.*)$/m.exec(result.text) || [, ''])[1];
+const ordinal = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 - 11) >>> 0 < 3 ? 0 : n % 10] || 'th');
+const byName = (ballots, result) => ballots
+    .map(b => ({ ...b, ...result.assignments.find(a => a.code === b.code) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+function messages(setup, ballots, result) {
+    return byName(ballots, result).map(p => {
+        const shift = setup.shifts.find(s => s.id === p.shift);
+        return { name: p.name, text: [`Hi ${p.name},`, '',
+            shift ? `Your shift for "${setup.title}": ${shift.id}${shift.name ? ` "${shift.name}"` : ''} (your ${ordinal(p.choice)} choice)`
+                : `For "${setup.title}" there were more people than openings, and you were not assigned a shift. Please talk to me about next steps.`,
+            ...(shift ? [...shiftLines(shift).map(l => '  ' + l), `Times are in ${setup.timezone}.`] : []), '',
+            `Your ballot code: ${p.code}`, `Result code (the same for everyone): ${resultCode(result)}`,
+            'To check that your ranking was not changed, open the app, choose "Check results", and paste the group results and your saved ballot.',
+        ].join('\n') };
+    });
+}
+
+function auditReport(setup, ballots, result, warnings = []) {
+    const people = byName(ballots, result), who = code => people.find(p => p.code === code).name;
+    return ['SHIFT BID AUDIT REPORT (contains names: keep with your records)', `App version: ${VERSION}`,
+        `Result code: ${resultCode(result)}`, '',
+        '== 1. Setup as entered ==', publicText(setup),
+        ...(setup.roster.length ? ['', 'ROSTER:', ...setup.roster] : []),
+        ...(setup.order.length ? ['', 'ORDER:', ...setup.order] : []), '',
+        '== 2. Ballots counted ==', ...people.map(p => p.text + '\n'),
+        '== 3. Warnings shown to the manager ==', ...(warnings.length || setup.shifts.some(s => shiftWarnings(s).length)
+            ? [...setup.shifts.flatMap(shiftWarnings), ...warnings] : ['none']), '',
+        '== 4. Rules applied ==',
+        'The cost of giving a person a shift is the number they ranked it (1 = first choice). The lowest total wins.',
+        `Ties: ${TIE_RULES[setup.tie]}.`,
+        'Shift priority: lower numbers must be filled first. Seniority and performance are not inputs.',
+        `Draw seed: ${result.seed}`,
+        'The seed is a fingerprint of the bid ID and every ballot code with its ranking.', '',
+        '== 5. Tie order used (first gets first pick among equally low totals) ==',
+        ...result.assignments.map((a, i) => `${i + 1}. ${who(a.code)} (${a.code})`), '',
+        '== 6. Result ==',
+        ...people.map(p => `${p.name}: ${p.shift ? `shift ${p.shift}, choice ${p.choice}` : 'no shift'}`),
+        ...result.empty.map(e => `Unfilled: shift ${e.id} x${e.openings}`),
+        `Total of choice numbers: ${result.total}`, '',
+        '== 7. How to check that no lower total exists ==',
+        'Open the proof CSV in a spreadsheet. It has one row per person, one column per opening (never more per shift than there are people), and a "price" for each row and column.',
+        '  a. In every allowed cell, row price + column price is not more than the number in the cell.',
+        '  b. All the prices added together equal the total above.',
+        'Any assignment uses one cell from each row and column, so by (a) it costs at least the sum of the prices.',
+        'By (b) this result costs exactly that, so nothing cheaper exists. (Prices may be negative.)',
+        'This assumes the same people and openings. Who is left out, or which openings are left empty, follows the rules in section 4.',
+    ].join('\n');
+}
+
+/* A leading = + - @ would run as a formula in a spreadsheet, so text cells get an apostrophe. */
+const csv = rows => rows.map(r => r.map(v => {
+    let t = String(v ?? '');
+    if (typeof v !== 'number') t = t.replace(/(^|[;\t\r\n])(\s*)(?=[=+\-@])/g, "$1$2'");
+    return /[",;\t\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+}).join(',')).join('\r\n');
+
+function assignmentsCsv(setup, ballots, result) {
+    const roster = setup.roster.map(rosterEntry);
+    return csv([['name', 'employee_id', 'email', 'ballot_code', 'ranking', 'shift', 'shift_name', 'choice_number', 'schedule', 'timezone', 'result_code'],
+        ...byName(ballots, result).map(p => {
+            const s = setup.shifts.find(x => x.id === p.shift);
+            return [p.name, p.employeeId, (findOnRoster(roster, p) || {}).email, p.code, p.ranking.join(' '), p.shift, s && s.name,
+                p.choice ?? '', s && shiftLines(s).join('; '), setup.timezone, resultCode(result)];
+        })]);
+}
+
+function proofCsv(ballots, result) {
+    const { costs, rowPrice, columnPrice, columns } = result.proof;
+    const label = i => i < result.assignments.length && result.assignments[i].shift
+        ? ballots.find(b => b.code === result.assignments[i].code).name : '(empty seat)';
+    return csv([['person', ...columns.map((c, j) => `${c} #${columns.slice(0, j + 1).filter(x => x === c).length}`), 'row_price'],
+        ...costs.map((row, i) => [label(i), ...row.map(c => c >= 1e12 ? 'not allowed' : c), rowPrice[i]]),
+        ['column_price', ...columnPrice, '']]);
+}
+
+/* ─── Time zones ─── */
+function offsetMinutes(instant, zone) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, hourCycle: 'h23', year: 'numeric',
+        month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(instant).map(x => [x.type, +x.value]));
+    return Math.round((Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - instant) / 60000);
+}
+/* day = days since 1970 as ms at midnight UTC; minutes = wall clock in `zone`. */
+function zonedInstant(day, minutes, zone) {
+    const wall = day + minutes * 60000;
+    const first = wall - offsetMinutes(wall, zone) * 60000;
+    return wall - offsetMinutes(first, zone) * 60000;
+}
+/* How `zone` differs from the bid's zone, and whether that difference changes within a year. */
+function zoneDifference(setup, zone, today = Date.now()) {
+    const base = setup.starts ? Date.parse(setup.starts) : Math.floor(today / 864e5) * 864e5;
+    const monday = base - ((new Date(base).getUTCDay() + 6) % 7) * 864e5;
+    const gap = t => offsetMinutes(t, zone) - offsetMinutes(t, setup.timezone);
+    const first = gap(monday + 432e5);
+    const varies = Array.from({ length: 53 }, (_, w) => gap(monday + w * 7 * 864e5 + 432e5)).some(g => g !== first);
+    return { monday, varies, same: first === 0 && !varies };
+}
+/* The shift as seen from `zone`, using the first weeks of the schedule. weeks[n][d] is a list, because two
+   work days can land on one local day. A day pushed past either end of the pattern wraps around. */
+function localWeeks(setup, shift, zone, today) {
+    const { monday } = zoneDifference(setup, zone, today);
+    const weeks = shift.weeks.map(() => DAYS.map(() => []));
+    const count = shift.weeks.length * 7;
+    shift.weeks.forEach((week, n) => week.forEach((day, d) => {
+        if (!day) return;
+        const index = n * 7 + d, date = monday + index * 864e5;
+        const wall = minutes => {
+            const instant = zonedInstant(date, minutes, setup.timezone);
+            return instant + offsetMinutes(instant, zone) * 60000;
+        };
+        const clock = t => new Date(t).getUTCHours() * 60 + new Date(t).getUTCMinutes();
+        const after = minutes => minutes + (minutes < day.start ? 1440 : 0);
+        const start = wall(day.start);
+        const to = ((Math.floor((start - monday) / 864e5) % count) + count) % count;
+        weeks[Math.floor(to / 7)][to % 7].push({ start: clock(start), end: clock(wall(after(day.end))),
+            pauses: day.pauses.map(p => ({ ...p, at: clock(wall(after(p.at))) })) });
+    }));
+    for (const week of weeks) for (const list of week) list.sort((a, b) => a.start - b.start);
+    return weeks;
+}
+
+/* ─── Links: the public text, compressed. Nothing else goes in. ─── */
+async function pipe(bytes, stream) {
+    const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader(), parts = [];
+    for (let size = 0; ;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        /* A tiny link can unpack to gigabytes. Stop well before that. */
+        if ((size += value.length) > MAX_TEXT * 4) { await reader.cancel(); throw new Error('Too large.'); }
+        parts.push(value);
+    }
+    return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
+async function encodeLink(setup) {
+    const bytes = await pipe(new TextEncoder().encode(publicText(setup)), new CompressionStream('deflate-raw'));
+    return 'v1.' + btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+async function decodeLink(fragment) {
+    const data = atob(fragment.replace(/^#?v1\./, '').replace(/-/g, '+').replace(/_/g, '/'));
+    return new TextDecoder().decode(await pipe(Uint8Array.from(data, c => c.charCodeAt(0)), new DecompressionStream('deflate-raw')));
+}
+
+return { VERSION, DAYS, TIE_RULES, daySpans, shiftWarnings, shiftLines, showTime, rosterCheck, messages, auditReport, assignmentsCsv, proofCsv, zonedInstant, zoneDifference, localWeeks, encodeLink, decodeLink, parseSetup, publicText, bidId, makeBallot, parseBallots, hungarian, solve, run, check, fingerprint };
+})();
+if (typeof module !== 'undefined') module.exports = ShiftMatch;
+</script>
+<script id="ui">
+'use strict';
+(() => {
+const SM = ShiftMatch;
+const HOSTED = 'https://hillhand.com/shift_bid.html';
+const $ = id => document.getElementById(id);
+const show = (node, visible) => node.classList.toggle('hidden', !visible);
+const el = (tag, props = {}, ...kids) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...kids);
+    return node;
+};
+/* All text goes in as text, never as HTML. */
+const report = (node, kind, lines) => node.replaceChildren(el('div', { className: kind },
+    ...lines.map(line => el('p', { textContent: line }))));
+
+/* ─── Tabs, copy, download ─── */
+function tab(name) {
+    for (const s of document.querySelectorAll('main > section')) show(s, s.id === 'tab-' + name);
+    for (const b of document.querySelectorAll('nav [data-tab]')) b.setAttribute('aria-current', b.dataset.tab === name);
+}
+function copyButton(button, getText) {
+    button.addEventListener('click', async () => {
+        const label = button.dataset.label || (button.dataset.label = button.textContent);
+        try { await navigator.clipboard.writeText(getText()); button.textContent = 'Copied'; }
+        catch { button.textContent = 'Copy failed: select the text and copy it'; }
+        setTimeout(() => button.textContent = label, 2500);
+    });
+}
+function download(name, text) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    el('a', { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => { tab(b.dataset.tab); window.scrollTo(0, 0); }));
+document.querySelectorAll('[data-copy]').forEach(b => copyButton(b, () => $(b.dataset.copy).value));
+$('version').textContent = SM.VERSION;
+
+/* ─── Manager ─── */
+let current = null, outputs = null, unsaved = false;
+
+/* One bar for each different day in a shift, to scale, so a misplaced lunch or break sticks out. */
+function timeBars(shift) {
+    const days = new Map();
+    shift.weeks.forEach((week, n) => week.forEach((day, d) => {
+        if (!day) return;
+        const key = JSON.stringify(day);
+        if (!days.has(key)) days.set(key, { day, names: [] });
+        days.get(key).names.push((shift.weeks.length > 1 ? `week ${n + 1} ` : '') + SM.DAYS[d]);
+    }));
+    return [...days.values()].map(({ day, names }) => {
+        const { length, spans } = SM.daySpans(day);
+        const low = Math.min(0, ...spans.map(p => p.from)), high = Math.max(length, ...spans.map(p => p.from + p.minutes));
+        const block = (from, minutes, className, title) => {
+            const node = el('span', { className, title });
+            node.style.left = `${(from - low) / (high - low) * 100}%`;
+            node.style.width = `${minutes / (high - low) * 100}%`;
+            return node;
+        };
+        const clock = m => SM.showTime((day.start + m + 2880) % 1440);
+        return el('div', { className: 'bar-box' },
+            el('p', { className: 'bar-label', textContent: `${names.join(', ')}: ${clock(0)} to ${clock(length)}` }),
+            el('div', { className: 'bar' }, block(0, length, 'hours', 'Shift hours'), ...spans.map(p =>
+                block(p.from, p.minutes, p.problems.length ? 'bad' : p.kind, `${p.kind} ${SM.showTime(p.at)}, ${p.minutes} minutes`))),
+            el('div', { className: 'bar-ends' }, el('span', { textContent: clock(low) }), el('span', { textContent: clock(high) })));
+    });
+}
+function previewCard(s) {
+    return el('div', { className: SM.shiftWarnings(s).length ? 'preview flagged' : 'preview' },
+        el('h3', { textContent: `Shift ${s.id}${s.name ? `: ${s.name}` : ''}` }),
+        el('p', { className: 'hint', textContent: `${s.count} opening${s.count > 1 ? 's' : ''}, priority ${s.priority}` }),
+        ...calendar(asSegments(s)), ...timeBars(s),
+        ...SM.shiftWarnings(s).map(textContent => el('p', { className: 'warning', textContent })));
+}
+function readSetup() {
+    const { setup, errors } = SM.parseSetup($('setup').value);
+    if (!$('setup').value.trim()) $('setupStatus').replaceChildren();
+    else if (errors.length) report($('setupStatus'), 'warning', errors);
+    else {
+        const openings = setup.shifts.reduce((t, s) => t + s.count, 0), warnings = setup.shifts.flatMap(SM.shiftWarnings);
+        report($('setupStatus'), warnings.length ? 'warning' : 'good', [
+            `Read ${setup.shifts.length} shifts with ${openings} openings` +
+                (setup.roster.length ? ` and ${setup.roster.length} people on the roster.` : '.'),
+            ...(warnings.length ? [`Check ${warnings.length === 1 ? 'this' : 'these'} before inviting anyone:`, ...warnings] : ['Check that this is what you meant.'])]);
+        $('setupStatus').append(
+            sampleView(setup),
+            el('h3', { textContent: 'Check every shift' }),
+            el('p', { className: 'zone-tag', textContent: `Times in ${zoneName(setup.timezone)}` }),
+            el('p', { className: 'key', textContent: 'Time bars: purple = lunch, gold = break, red = something to check.' }),
+            ...setup.shifts.map(previewCard),
+            el('details', {}, el('summary', { textContent: 'The same as text' }), el('pre', { textContent: SM.publicText(setup) })));
+    }
+    return errors.length ? null : setup;
+}
+/* Anything shown from older input is removed, so stale output can't be sent. */
+function stale(setupChanged) {
+    unsaved = true;
+    outputs = null;
+    show($('results'), false);
+    show($('ackRow'), false);
+    $('ack').checked = false;
+    $('runStatus').replaceChildren();
+    $('ballotStatus').replaceChildren();
+    if (setupChanged) show($('inviteOut'), false);
+}
+function syncFields() {
+    for (const field of document.querySelectorAll('[data-setting]')) {
+        const hit = new RegExp(`^[ \\t>]*${field.dataset.setting}[ \\t]*:(.*)$`, 'im').exec($('setup').value);
+        const value = hit ? hit[1].trim() : (field.id === 'tie' ? 'lottery' : field.id === 'startOrder' ? 'random' : '');
+        field.value = field.tagName === 'SELECT' ? value.toLowerCase() : value;
+    }
+}
+$('setup').addEventListener('input', () => { stale(true); syncFields(); readSetup(); });
+document.querySelectorAll('[data-setting]').forEach(field => field.addEventListener('change', () => {
+    const key = field.dataset.setting, line = field.value ? `${key}: ${field.value}` : '';
+    const pattern = new RegExp(`^[ \\t>]*${key}[ \\t]*:.*(\\n|$)`, 'im');
+    const text = $('setup').value;
+    $('setup').value = pattern.test(text) ? text.replace(pattern, () => line ? line + '\n' : '') : (line ? line + '\n' : '') + text;
+    stale(true); readSetup();
+}));
+
+SM.DAYS.forEach(d => {
+    $('dayBoxes').append(el('label', { className: 'inline' }, el('input', { type: 'checkbox', name: 'day', value: d }), d));
+    $('offBoxes').append(el('label', { className: 'inline' }, el('input', { type: 'checkbox', value: d }), d + ' off'));
+});
+function addPauseRow(kind) {
+    const name = kind === 'lunch' ? 'Lunch' : 'Break';
+    const at = el('input', { type: 'time', required: true, autocomplete: 'off' });
+    const minutes = el('input', { autocomplete: 'off', type: 'number', min: 1, max: 600, required: true, value: kind === 'lunch' ? 30 : 15 });
+    const row = el('div', { className: 'row pause' }, el('label', {}, `${name} at`, at), el('label', {}, `${name} minutes`, minutes),
+        el('button', { type: 'button', textContent: 'Remove', ariaLabel: `Remove this ${kind}`, onclick: () => row.remove() }));
+    row.dataset.kind = kind;
+    $('pauseRows').append(row);
+    at.focus();
+}
+document.querySelectorAll('[data-pause]').forEach(b => b.addEventListener('click', () => addPauseRow(b.dataset.pause)));
+$('addShift').addEventListener('submit', event => {
+    event.preventDefault();
+    const f = new FormData(event.target), days = f.getAll('day');
+    if (!days.length) return report($('setupStatus'), 'warning', ['Tick at least one day for the new shift.']);
+    const name = f.get('label').replace(/"/g, "'").trim();
+    const block = [`SHIFT ${f.get('id').toUpperCase()}${name ? ` "${name}"` : ''} x${f.get('count')} priority ${f.get('priority')}`,
+        `  ${days.join(',')} ${f.get('start')}-${f.get('end')}` + [...$('pauseRows').children].map(row => {
+            const [at, minutes] = row.querySelectorAll('input');
+            return ` ${row.dataset.kind} ${at.value} ${minutes.value}m`;
+        }).join('')].join('\n');
+    /* Shifts go above ROSTER: and ORDER: so they are not read as names. */
+    const text = $('setup').value, at = text.search(/^[ \t]*(ROSTER|ORDER)[ \t]*:/im);
+    const before = (at < 0 ? text : text.slice(0, at)).trimEnd();
+    $('setup').value = [before, block, at < 0 ? '' : text.slice(at)].filter(Boolean).join('\n\n');
+    event.target.reset();
+    $('pauseRows').replaceChildren();
+    stale(true); readSetup();
+});
+
+$('timezone').value = '';
+if (Intl.supportedValuesOf) $('zones').append(...Intl.supportedValuesOf('timeZone').map(z => el('option', { value: z })));
+
+$('example').addEventListener('click', () => {
+    if ($('setup').value.trim() && !confirm('Replace the current shift list with the example?')) return;
+    $('setup').value = `SHIFT BID: Example support floor
+TIMEZONE: America/Chicago
+STARTS: 2027-01-04
+TIE RULE: lottery
+START ORDER: random
+
+SHIFT A "Early weekdays" x2 priority 1
+  Mon-Fri 07:00-15:30 lunch 11:00 30m break 09:00 15m
+
+SHIFT B "Late weekdays" x1 priority 1
+  Mon-Fri 12:00-20:30 lunch 16:00 30m
+
+SHIFT C "Weekend cover" x1 priority 2
+  Sat,Sun 08:00-18:00
+  Tue-Thu 09:00-16:00
+`;
+    stale(true); syncFields(); readSetup();
+});
+
+const SPLIT = '=== BALLOTS ===';
+$('saveWork').addEventListener('click', () => {
+    download('shift-bid-work.txt', `${$('setup').value.trimEnd()}\n\n${SPLIT}\n${$('ballots').value}`);
+    unsaved = false;
+});
+$('openWork').addEventListener('change', async event => {
+    const file = event.target.files[0];
+    if (!file) return;
+    if (unsaved && !confirm('Replace your unsaved work with this file?')) { event.target.value = ''; return; }
+    /* Only a whole line marks the split; the same words inside a ballot are left alone. */
+    const whole = await file.text(), mark = new RegExp(`^${SPLIT}\r?$`, 'm').exec(whole);
+    const setupText = mark ? whole.slice(0, mark.index) : whole, ballots = mark ? whole.slice(mark.index + mark[0].length) : '';
+    $('setup').value = setupText.trim() + '\n';
+    $('ballots').value = ballots.trim();
+    event.target.value = '';
+    stale(true); syncFields(); readSetup();
+    unsaved = false;
+});
+window.addEventListener('beforeunload', event => { if (unsaved) event.preventDefault(); });
+
+$('invite').addEventListener('click', async () => {
+    const setup = readSetup();
+    if (!setup) return $('setupStatus').scrollIntoView();
+    const base = location.protocol === 'file:' ? HOSTED : location.origin + location.pathname;
+    const link = `${base}#${await SM.encodeLink(setup)}`;
+    $('inviteText').value = [`Please rank the shifts for "${setup.title}".`, '',
+        `Rank here: ${link}`, '',
+        'How it works: you put the shifts in order, best first. The match with the lowest total of everyone\'s choice numbers wins. Seniority and performance are not used.',
+        `If results tie: ${SM.TIE_RULES[setup.tie]}.`,
+        'Then send me the ballot the page gives you, and keep a copy for yourself.', '',
+        'The same shifts as text (if the link does not work, paste this whole message into the app):', '',
+        '--- SHIFTS ---', SM.publicText(setup), '--- END SHIFTS ---'].join('\n');
+    $('linkNote').textContent = `The link is ${link.length} characters and holds only the text between the SHIFTS lines.` +
+        (link.length > 2000 ? ' Links this long are cut off by some email and chat tools: test it first, or rely on the text.' : '');
+    const odd = setup.shifts.flatMap(SM.shiftWarnings);
+    if (odd.length) report($('inviteWarn'), 'warning', ['Check before sending. Employees will see these flagged too:', ...odd]);
+    else $('inviteWarn').replaceChildren();
+    show($('inviteOut'), true);
+});
+
+async function gather() {
+    const setup = readSetup();
+    if (!setup) {
+        report($('ballotStatus'), 'warning', ['Fix the shift list first (step 1).']);
+        return null;
+    }
+    const { ballots, errors, conflicts } = await SM.parseBallots(setup, $('ballots').value);
+    const warnings = [...errors.map(e => 'Not counted. ' + e), ...SM.rosterCheck(setup, ballots)];
+    const counted = `${ballots.length} ballots accepted: ${ballots.map(b => b.name).join(', ') || 'none'}.`;
+    report($('ballotStatus'), warnings.length ? 'warning' : 'good', [counted, ...warnings]);
+    show($('ackRow'), warnings.length > 0);
+    return { setup, ballots, warnings, conflicts, key: JSON.stringify([warnings, ballots.map(b => b.code)]) };
+}
+$('ballots').addEventListener('input', () => stale(false));
+$('checkBallots').addEventListener('click', async () => { current = await gather(); $('ack').checked = false; });
+$('run').addEventListener('click', async () => {
+    $('runStatus').replaceChildren();
+    const acknowledged = $('ack').checked && current;
+    const data = await gather();
+    if (!data) return;
+    if (data.conflicts.length) return report($('runStatus'), 'warning', ['Someone has more than one ballot. Delete the extra ones above, then run again.']);
+    if (!data.ballots.length) return report($('runStatus'), 'warning', ['There are no accepted ballots to match.']);
+    if (data.warnings.length && !(acknowledged && current.key === data.key)) {
+        current = data;
+        $('ack').checked = false;
+        return report($('runStatus'), 'warning', ['Read the warnings above, tick the box, then run again.']);
+    }
+    report($('runStatus'), 'hint', ['Matching...']);
+    await new Promise(r => setTimeout(r, 30));
+    let result;
+    try { result = await SM.run(data.setup, data.ballots); }
+    catch (error) { return report($('runStatus'), 'warning', [error.message]); }
+    $('runStatus').replaceChildren();
+    outputs = { ...data, result };
+    $('groupText').value = result.text;
+    $('auditText').value = SM.auditReport(data.setup, data.ballots, result, data.warnings);
+    $('people').replaceChildren(...SM.messages(data.setup, data.ballots, result).map(m => {
+        const button = el('button', { type: 'button', textContent: 'Copy message' });
+        copyButton(button, () => m.text);
+        return el('details', {}, el('summary', { textContent: m.name }), el('pre', { textContent: m.text }), button);
+    }));
+    show($('results'), true);
+    unsaved = true;
+});
+$('dlAudit').addEventListener('click', () => download('shift-bid-audit.txt', $('auditText').value));
+$('dlAssignments').addEventListener('click', () => download('shift-bid-assignments.csv',
+    '\ufeff' + SM.assignmentsCsv(outputs.setup, outputs.ballots, outputs.result)));
+$('dlProof').addEventListener('click', () => download('shift-bid-proof.csv', '\ufeff' + SM.proofCsv(outputs.ballots, outputs.result)));
+
+/* ─── Employee ─── */
+let bid = null, ranking = [], inMine = false;
+const myZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const shuffled = list => {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+        const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
+        [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+};
+const shown = s => inMine ? SM.localWeeks(bid, s, myZone) : asSegments(s);
+const workDays = s => shown(s).flatMap(w => w.flatMap((list, d) => list.map(() => SM.DAYS[d])));
+const perWeek = (s, days) => workDays(s).filter(d => days.includes(d)).length / s.weeks.length;
+const startOf = s => Math.min(...shown(s).flat(2).map(d => d.start));
+const SORTS = {
+    early: (a, b) => startOf(a) - startOf(b),
+    late: (a, b) => startOf(b) - startOf(a),
+    weekend: (a, b) => perWeek(a, ['Sat', 'Sun']) - perWeek(b, ['Sat', 'Sun']),
+    days: (a, b) => {
+        const wanted = [...$('offBoxes').querySelectorAll('input:checked')].map(i => i.value);
+        return perWeek(a, wanted) - perWeek(b, wanted);
+    },
+};
+
+function move(from, to) {
+    ranking.splice(to, 0, ...ranking.splice(from, 1));
+    changed();
+    drawRanking();
+    const buttons = $('rankList').children[to].querySelectorAll('button:not(:disabled)');
+    if (buttons.length) buttons[0].focus();
+}
+/* Typing a number moves that shift to that place; the others shift to make room. */
+function place(shift, input) {
+    const from = ranking.indexOf(shift), wanted = Math.round(Number(input.value));
+    if (!input.value.trim() || !Number.isFinite(wanted)) { input.value = from + 1; return; }
+    const to = Math.min(ranking.length, Math.max(1, wanted)) - 1;
+    if (to === from) { input.value = from + 1; return; }
+    ranking.splice(to, 0, ...ranking.splice(from, 1));
+    changed();
+    /* Redraw after the browser has finished moving focus, then keep the keyboard user's place. */
+    setTimeout(() => {
+        const inList = document.activeElement === document.body || $('rankList').contains(document.activeElement);
+        drawRanking();
+        if (inList) $('rankList').children[ranking.indexOf(shift)].querySelector('.place').focus();
+    });
+}
+/* Pointer events rather than HTML drag-and-drop, so fingers, pens and mice all work. */
+function startDrag(event, item) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const list = $('rankList'), pointer = event.pointerId;
+    let y = event.clientY, frame;
+    const settle = () => {
+        /* Move the neighbours past the dragged row until it sits under the pointer. */
+        let other;
+        while ((other = item.previousElementSibling) && y < other.getBoundingClientRect().top + other.offsetHeight / 2) item.after(other);
+        while ((other = item.nextElementSibling) && y > other.getBoundingClientRect().top + other.offsetHeight / 2) item.before(other);
+        [...list.children].forEach((li, i) => li.querySelector('.place').value = i + 1);
+    };
+    const scroll = () => {
+        const speed = y < 60 ? -12 : y > window.innerHeight - 60 ? 12 : 0;
+        if (speed) { window.scrollBy(0, speed); settle(); }
+        frame = requestAnimationFrame(scroll);
+    };
+    const onMove = e => { if (e.pointerId === pointer) { y = e.clientY; settle(); } };
+    const finish = keep => {
+        cancelAnimationFrame(frame);
+        for (const [type, handler] of handlers) window.removeEventListener(type, handler);
+        document.body.classList.remove('sorting');
+        list.style.minHeight = '';
+        const order = [...list.children].map(li => ranking.find(s => s.id === li.dataset.shift));
+        if (keep && order.some((s, i) => s !== ranking[i])) { ranking = order; changed(); }
+        drawRanking();
+        list.children[ranking.findIndex(r => r.id === item.dataset.shift)].scrollIntoView({ block: 'nearest' });
+    };
+    const handlers = [
+        ['pointermove', onMove],
+        ['pointerup', e => e.pointerId === pointer && finish(true)],
+        ['pointercancel', e => e.pointerId === pointer && finish(false)],
+        ['keydown', e => e.key === 'Escape' && finish(false)],
+    ];
+    for (const [type, handler] of handlers) window.addEventListener(type, handler);
+    /* Shrinking moves things: hold the page height, then scroll so the held card stays under the pointer. */
+    const grip = item.querySelector('.grip'), before = grip.getBoundingClientRect().top;
+    list.style.minHeight = `${list.offsetHeight}px`;
+    item.classList.add('dragging');
+    document.body.classList.add('sorting');
+    window.scrollBy({ top: grip.getBoundingClientRect().top - before, behavior: 'instant' });
+    frame = requestAnimationFrame(scroll);
+}
+function changed() {
+    $('reviewed').checked = false;
+    show($('ballotOut'), false);
+    $('ballotError').replaceChildren();
+}
+const WEEKDAY = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+const asSegments = shift => shift.weeks.map(week => SM.DAYS.map((_, d) => week[d] ? [week[d]] : []));
+/* "America/Chicago" becomes "Central Time (Chicago)". */
+function zoneName(zone) {
+    const generic = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longGeneric' })
+        .formatToParts(Date.now()).find(p => p.type === 'timeZoneName').value;
+    const city = zone.split('/').pop().replace(/_/g, ' ');
+    return generic.includes(city) || city === zone && generic.includes(zone) ? generic : `${generic} (${city})`;
+}
+/* One calendar row per week, plus lunches and breaks in words. Nothing from the shift is left out. */
+function calendar(weeks) {
+    const t = SM.showTime;
+    const parts = weeks.map((week, n) => {
+        const cells = SM.DAYS.map((name, d) => {
+            const cell = el('li', { className: week[d].length ? 'on' : '' }, el('abbr', { className: 'day', title: WEEKDAY[name], textContent: name }));
+            if (!week[d].length) cell.append(el('span', { textContent: 'Off' }));
+            for (const day of week[d]) {
+                cell.append(el('span', { textContent: t(day.start) }), el('span', { textContent: t(day.end) }));
+                if (day.end < day.start) cell.append(el('span', { className: 'next', textContent: 'next day' }));
+            }
+            return cell;
+        });
+        return el('div', {}, weeks.length > 1 ? el('p', { className: 'week-name', textContent: `Week ${n + 1} of ${weeks.length}, then repeats` }) : '',
+            el('ul', { className: 'week' }, ...cells));
+    });
+    const pauses = new Map();
+    weeks.forEach((week, n) => week.forEach((list, d) => list.forEach(day => day.pauses.forEach(p => {
+        const key = `${p.kind === 'lunch' ? 'Lunch' : 'Break'} at ${t(p.at)}, ${p.minutes} minutes`;
+        pauses.set(key, [...(pauses.get(key) || []), (weeks.length > 1 ? `week ${n + 1} ` : '') + SM.DAYS[d]]);
+    }))));
+    const working = weeks.flat(2).length;
+    if (pauses.size) parts.push(el('ul', { className: 'pauses' }, ...[...pauses].map(([what, days]) =>
+        el('li', { textContent: days.length === working ? `${what} (every working day)` : `${what} (${days.join(', ')})` }))));
+    return parts;
+}
+/* The one-line version used while dragging. */
+function summary(weeks) {
+    const groups = new Map();
+    weeks.forEach(week => week.forEach((list, d) => list.forEach(day => {
+        const hours = `${SM.showTime(day.start)}-${SM.showTime(day.end)}`;
+        groups.set(hours, (groups.get(hours) || new Set()).add(SM.DAYS[d]));
+    })));
+    return [...groups].map(([hours, days]) => `${[...days].join(' ')} ${hours}`).join('; ');
+}
+/* Draws one shift as employees see it. The manager's sample uses this too. */
+function shiftCard(setup, s, i, total, mine) {
+    const weeks = mine ? SM.localWeeks(setup, s, myZone) : asSegments(s);
+    const button = (text, to) => el('button', { type: 'button', textContent: text, disabled: to < 0 || to >= total || to === i,
+        ariaLabel: `${text}: shift ${s.id}`, onclick: () => move(i, to) });
+    const info = el('div', {},
+        el('h3', { textContent: `Shift ${s.id}${s.name ? `: ${s.name}` : ''}` }),
+        el('p', { className: 'hint', textContent: `${s.count} opening${s.count > 1 ? 's' : ''}` }),
+        el('p', { className: 'hint summary', textContent: summary(weeks) }));
+    const number = el('input', { autocomplete: 'off', className: 'place', type: 'text', inputMode: 'numeric', value: i + 1,
+        ariaLabel: `Choice number for shift ${s.id}, 1 to ${total}`,
+        onfocus: () => number.select(), onchange: () => place(s, number),
+        onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); place(s, number); } } });
+    /* The keyboard and screen readers use the number box and buttons; the handle is for pointers. */
+    const grip = el('button', { type: 'button', className: 'grip', textContent: '\u2261', title: 'Drag to reorder', tabIndex: -1, ariaHidden: 'true' });
+    const item = el('li', { className: mine ? 'card mine' : 'card' },
+        el('div', { className: 'card-head' }, number, info, grip), ...calendar(weeks));
+    const odd = SM.shiftWarnings(s);
+    if (odd.length) item.append(el('div', { className: 'warning' },
+        el('p', { textContent: `Something here looks wrong. Ask your manager before relying on it.${mine ? ` (The times below are ${zoneName(setup.timezone)}.)` : ''}` }),
+        ...odd.map(textContent => el('p', { textContent }))));
+    item.append(el('div', { className: 'moves' }, button('Send to Top', 0), button('Rank Higher', i - 1), button('Rank Lower', i + 1)));
+    item.dataset.shift = s.id;
+    grip.addEventListener('pointerdown', e => startDrag(e, item));
+    return item;
+}
+function drawRanking() {
+    $('rankList').replaceChildren(...ranking.map((s, i) => shiftCard(bid, s, i, ranking.length, inMine)));
+}
+const rules = setup => ["The match with the lowest total of everyone's choice numbers wins.",
+    'Seniority and performance are not used.', `If results tie: ${SM.TIE_RULES[setup.tie]}.`];
+let wholeSample = false;
+function sampleView(setup) {
+    const order = [...setup.shifts];
+    if (setup.startOrder === 'earliest') order.sort((a, b) => Math.min(...asSegments(a).flat(2).map(d => d.start)) - Math.min(...asSegments(b).flat(2).map(d => d.start)));
+    const list = el('ol', { className: 'ranklist' });
+    list.inert = true; /* looks the same, does nothing */
+    const toggle = el('button', { type: 'button', onclick: () => { wholeSample = !wholeSample; draw(); } });
+    const draw = () => {
+        list.replaceChildren(...order.slice(0, wholeSample ? order.length : 2).map((s, i) => shiftCard(setup, s, i, order.length, false)));
+        toggle.textContent = wholeSample ? 'Show only the first two' : `Show all ${order.length} shifts`;
+        show(toggle, order.length > 2);
+    };
+    draw();
+    return el('div', { className: 'sample' },
+        el('h3', { textContent: 'Sample: what employees will see' }),
+        el('p', { className: 'hint', textContent: (setup.startOrder === 'random' ? 'Each person gets the shifts in their own shuffled order. ' : '') +
+            'The buttons are switched off here. Anyone in another time zone can also switch to their own time.' }),
+        el('ul', {}, ...rules(setup).map(textContent => el('li', { textContent }))),
+        el('p', { className: 'zone-tag', textContent: `Times in ${zoneName(setup.timezone)}` }),
+        list, toggle);
+}
+
+/* The switch between the schedule's time and the reader's. Hidden when they are the same. */
+function drawZones() {
+    const { monday, same, varies } = SM.zoneDifference(bid, myZone);
+    const option = (button, title, zone, pressed) => {
+        button.replaceChildren(title, el('small', { textContent: zoneName(zone) }));
+        button.setAttribute('aria-pressed', pressed);
+    };
+    option($('zoneBid'), 'Schedule time (official)', bid.timezone, !inMine);
+    option($('zoneMine'), 'My time', myZone, inMine);
+    show($('zonePick'), !same);
+    $('zoneTag').className = inMine ? 'zone-tag mine' : 'zone-tag';
+    $('zoneTag').textContent = inMine ? `Your time: ${zoneName(myZone)}` : `Times in ${zoneName(bid.timezone)}`;
+    show($('zoneNote'), inMine);
+    const week = new Date(monday).toISOString().slice(0, 10);
+    $('zoneNote').textContent = `Converted from ${zoneName(bid.timezone)} using the week of ${week}. Days can move.` +
+        (varies ? ' The gap between these zones changes during the year (daylight saving), so some weeks will differ.' : '') +
+        ' Ask your manager about anything unclear.';
+}
+['zoneBid', 'zoneMine'].forEach(id => $(id).addEventListener('click', () => { inMine = id === 'zoneMine'; drawZones(); drawRanking(); }));
+async function loadBid(text) {
+    /* A pasted link works too. */
+    const pasted = !/-+ *SHIFTS *-+/i.test(text) && /#(v1\.[A-Za-z0-9_-]+)/.exec(text);
+    if (pasted) {
+        try { text = await SM.decodeLink(pasted[1]); }
+        catch { return report($('bidStatus'), 'warning', ['That link is incomplete or damaged. Paste the whole invitation instead.']); }
+    }
+    const inside = /-+ *SHIFTS *-+\s*\n([\s\S]*?)-+ *END SHIFTS *-+/i.exec(text.replace(/^[ \t>]+/gm, ''));
+    const { setup, errors } = SM.parseSetup(inside ? inside[1] : text);
+    if (errors.length) return report($('bidStatus'), 'warning', ['Could not read the shifts.', ...errors.slice(0, 8)]);
+    bid = setup;
+    ranking = setup.startOrder === 'random' ? shuffled(setup.shifts) : [...setup.shifts];
+    if (setup.startOrder === 'earliest') ranking.sort(SORTS.early);
+    $('bidTitle').textContent = setup.title || 'Shift bid';
+    $('bidRules').replaceChildren(...rules(setup).map(textContent => el('li', { textContent })));
+    $('bidText').textContent = SM.publicText(setup);
+    inMine = false;
+    drawZones();
+    changed();
+    drawRanking();
+    show($('noBid'), false);
+    show($('bid'), true);
+}
+$('loadBid').addEventListener('click', () => loadBid($('pasteBid').value));
+$('sort').addEventListener('change', () => {
+    const how = $('sort').value;
+    if (!how) return;
+    ranking = how === 'shuffle' ? shuffled(ranking) : [...ranking].sort(SORTS[how]);
+    $('sort').value = '';
+    changed();
+    drawRanking();
+});
+$('offBoxes').addEventListener('change', () => { ranking = [...ranking].sort(SORTS.days); changed(); drawRanking(); });
+['myName', 'myId'].forEach(id => $(id).addEventListener('input', () => show($('ballotOut'), false)));
+$('makeBallot').addEventListener('click', async () => {
+    const missing = [!$('myName').value.trim() && 'Enter your name.', !$('reviewed').checked && 'Tick "This order is what I want".'].filter(Boolean);
+    if (missing.length) return report($('ballotError'), 'warning', missing);
+    $('ballotError').replaceChildren();
+    const ballot = await SM.makeBallot(bid, { name: $('myName').value, employeeId: $('myId').value, ranking: ranking.map(s => s.id) });
+    $('ballotText').value = ballot.text;
+    show($('ballotOut'), true);
+});
+$('dlBallot').addEventListener('click', () => download('my-shift-ballot.txt', $('ballotText').value));
+
+/* ─── Check ─── */
+$('doCheck').addEventListener('click', async () => {
+    const outcome = await SM.check($('checkResults').value, $('checkBallot').value);
+    if (!outcome.ok) return report($('checkStatus'), 'warning', ['Something is wrong. Raise this with your manager or auditor.', ...outcome.problems]);
+    report($('checkStatus'), 'good', ['The results recalculate correctly, and your ranking was counted as you made it.',
+        `Ballots counted: ${outcome.count}. Does that match the number of people bidding?`,
+        `Result code: ${outcome.code}. It should be the same for everyone.`]);
+});
+
+/* ─── Start ─── */
+async function start() {
+    if (!location.hash.startsWith('#v1.')) return tab('home');
+    tab('rank');
+    /* Never leave an earlier bid on screen under a new link that fails. */
+    bid = null;
+    show($('bid'), false);
+    show($('noBid'), true);
+    $('bidStatus').replaceChildren();
+    try { await loadBid(await SM.decodeLink(location.hash)); }
+    catch { report($('bidStatus'), 'warning', ['That link is incomplete or damaged. Paste the invitation text instead.']); }
+}
+window.addEventListener('hashchange', start);
+start();
+})();
+</script>
+</body>
+</html>
